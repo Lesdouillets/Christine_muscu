@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v63";
+const CACHE_NAME = "carnet-muscu-v64";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -291,6 +291,16 @@ const CACHE_NAME = "carnet-muscu-v63";
 //    d'erreur ne nommait un coupable que pour un gif-fichier sur un exercice
 //    de bibliotheque - ce diagnostic liste en plus les seances les plus
 //    lourdes, pour trouver la vraie cause quand ce n'est pas un gif.)
+// (v64 : trois demandes de Christine du 16/12/2026 -
+// 1) la synchronisation entre appareils (sa propre modale, sa propre icone
+//    separee) est desormais fusionnee dans Parametres (une seule icone ⚙),
+//    "la synchro doit etre dans les parametres" ;
+// 2) le titre d'une seance, sur l'accueil, est maintenant en bleu (couleur
+//    d'accent) ;
+// 3) le message d'erreur de "forcer l'envoi" (sauvegarde trop volumineuse)
+//    regarde maintenant aussi les seances les plus lourdes, pas seulement
+//    les gifs-fichiers, pour nommer la vraie cause au lieu d'afficher
+//    "En cause probable :" suivi de rien.)
 const APP_SHELL = [
   "./",
   "./index.html",

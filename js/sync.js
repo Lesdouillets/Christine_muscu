@@ -220,20 +220,34 @@ async function pushBackupToCloud() {
   // clair plutôt qu'une erreur Firestore obscure.
   const approxBytes = new Blob([json]).size;
   if (approxBytes > 900000) {
-    // On identifie le ou les exercices responsables (gif "file" = photo encodée
-    // en base64, donc volumineuse) pour que Christine sache lequel corriger,
+    // On identifie le ou les coupables pour que Christine sache quoi corriger,
     // plutôt qu'un message vague qui l'oblige à chercher elle-même.
-    const offenders = (payload.library || [])
+    //
+    // Jusqu'au 16/12/2026, on ne regardait que les gifs "file" (photo encodée
+    // en base64) des exercices de bibliothèque : Christine a eu le cas où le
+    // dépassement venait d'ailleurs (l'historique des séances, jamais filtré
+    // ci-dessus, contrairement à la bibliothèque) et le message affichait
+    // alors "En cause probable :" suivi de rien, sans piste ("toujours le
+    // même msg"). On regarde donc aussi les séances les plus lourdes.
+    const sizeOfKo = (obj) => Math.round(new Blob([JSON.stringify(obj)]).size / 1024);
+    const gifOffenders = (payload.library || [])
       .filter((ex) => ex.gif && ex.gif.kind === "file" && ex.gif.value)
-      .map((ex) => ({ name: ex.name, ko: Math.round(new Blob([ex.gif.value]).size / 1024) }))
-      .sort((a, b) => b.ko - a.ko);
+      .map((ex) => ({ label: `« ${ex.name} »`, ko: Math.round(new Blob([ex.gif.value]).size / 1024) }))
+      .sort((a, b) => b.ko - a.ko)
+      .slice(0, 2);
+    const sessionOffenders = (payload.sessions || [])
+      .map((s) => ({ label: `la séance du ${s.date} (${s.title || "sans titre"})`, ko: sizeOfKo(s) }))
+      .sort((a, b) => b.ko - a.ko)
+      .slice(0, 2)
+      .filter((o) => o.ko >= 20); // en dessous, une séance ordinaire n'est pas en cause
+    const offenders = [...gifOffenders, ...sessionOffenders].sort((a, b) => b.ko - a.ko);
     const detail = offenders.length
-      ? " En cause probable : " + offenders.slice(0, 3).map((o) => `« ${o.name} » (${o.ko} Ko)`).join(", ") + "."
-      : "";
+      ? " En cause probable : " + offenders.slice(0, 3).map((o) => `${o.label} (${o.ko} Ko)`).join(", ") + "."
+      : " Ouvre Paramètres > « diagnostiquer la taille de la sauvegarde cloud » pour voir le détail.";
     throw new Error(
-      "Ta sauvegarde est trop volumineuse pour le cloud (probablement à cause d'une photo/gif ajoutée depuis ton téléphone plutôt qu'un lien)." +
+      "Ta sauvegarde est trop volumineuse pour le cloud." +
         detail +
-        " Ouvre cet exercice dans la bibliothèque et clique sur « Changer le gif (par un lien) » pour pouvoir synchroniser."
+        " Si c'est un gif : ouvre cet exercice dans la bibliothèque et clique sur « Changer le gif (par un lien) ». Si c'est une séance : vérifie qu'aucune note n'y contient un texte anormalement long."
     );
   }
   await getFirestore().collection("syncs").doc(code).set({

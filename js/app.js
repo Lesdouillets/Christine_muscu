@@ -3538,19 +3538,12 @@ async function init() {
   on("ai-import-confirm-btn", "click", confirmAiImport);
   on("ai-import-tours-minus", "click", () => stepAiImportTours(-1));
   on("ai-import-tours-plus", "click", () => stepAiImportTours(1));
-  // La synchronisation est maintenant dans une modale (bouton ⇅ en haut à
-  // droite du journal) plutôt qu'affichée en permanence à l'écran, à la
-  // demande de Christine ("c'est trop présent").
-  on("open-sync-modal-btn", "click", () => {
-    renderSyncSection();
-    document.getElementById("sync-modal").classList.add("open");
-  });
-  on("close-sync-modal-btn", "click", () => {
-    document.getElementById("sync-modal").classList.remove("open");
-  });
-  // Modale Paramètres (16/12/2026) : regroupe export/import de sauvegarde et
-  // les diagnostics, retirés de l'accueil pour ne pas l'encombrer.
+  // Modale Paramètres (16/12/2026) : regroupe la synchronisation (fusionnée
+  // ici depuis sa propre modale/icône le 16/12/2026, "la synchro doit être
+  // dans les paramètres"), l'export/import de sauvegarde et les diagnostics,
+  // tous retirés de l'accueil pour ne pas l'encombrer - une seule icône ⚙.
   on("open-settings-modal-btn", "click", () => {
+    renderSyncSection();
     document.getElementById("settings-modal").classList.add("open");
   });
   on("close-settings-modal-btn", "click", () => {
