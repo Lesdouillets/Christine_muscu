@@ -250,16 +250,27 @@ async function pushBackupToCloud() {
         " Si c'est un gif : ouvre cet exercice dans la bibliothèque et clique sur « Changer le gif (par un lien) ». Si c'est une séance : vérifie qu'aucune note n'y contient un texte anormalement long."
     );
   }
+  // Firestore refuse tout champ valant littéralement `undefined` ("Function
+  // DocumentReference.set() called with invalid data. Unsupported field
+  // value: undefined") - erreur rencontrée par Christine le 16/12/2026 juste
+  // après avoir fusionné des doublons de bibliothèque (voir
+  // mergeLibraryDuplicates dans js/app.js), qui avait pu laisser un champ
+  // "favorite" à `undefined` sur la fiche gardée. On repart donc de `json`
+  // (déjà calculé juste au-dessus) plutôt que des objets JS d'origine :
+  // JSON.stringify omet silencieusement les champs `undefined`, donc les
+  // reparser élimine ce risque une bonne fois pour toutes, quelle qu'en soit
+  // la cause future.
+  const sanitized = JSON.parse(json);
   await getFirestore().collection("syncs").doc(code).set({
     version: 1,
     updatedAt: new Date().toISOString(),
-    sessions: payload.sessions,
-    library: payload.library,
+    sessions: sanitized.sessions,
+    library: sanitized.library,
     // Sans ça, une suppression (voir Db.deleteLibraryExercise et le
     // correctif du 13/09/2026) ne serait jamais transmise au cloud : l'autre
     // appareil (ou ce même appareil après une prochaine synchro) réimporterait
     // alors l'exercice supprimé comme s'il n'avait jamais disparu.
-    libraryTombstones: payload.libraryTombstones || [],
+    libraryTombstones: sanitized.libraryTombstones || [],
   });
   setLastSyncNow();
 }

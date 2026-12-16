@@ -215,7 +215,7 @@ button{font-family:inherit;}
 .acc-item.open{border-color:var(--accent);box-shadow:0 1px 2px rgba(24,37,48,.05),0 6px 18px var(--accent-tint-16);}
 .acc-head{width:100%;background:none;border:none;padding:12px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;}
 .acc-head-main{display:flex;flex-direction:column;gap:3px;min-width:0;}
-.acc-name{font-family:var(--font-display);font-weight:600;font-size:1.05rem;color:var(--ink);}
+.acc-name{font-family:var(--font-display);font-weight:600;font-size:1.05rem;color:var(--accent);}
 .acc-sub{font-size:.75rem;color:var(--muted);font-family:'IBM Plex Mono';}
 .acc-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
 .status-pill{font-size:.63rem;padding:3px 8px;border-radius:100px;font-weight:600;white-space:nowrap;}

@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v65";
+const CACHE_NAME = "carnet-muscu-v66";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -308,6 +308,16 @@ const CACHE_NAME = "carnet-muscu-v65";
 // bibliotheque" - detecte tous les doublons de nom, garde la fiche la plus
 // legere, reporte vers elle l'historique des seances des autres (favoris et
 // nombre d'utilisations cumules), puis supprime les autres.)
+// (v66 : correctif critique du 16/12/2026 - "Forcer l'envoi" plantait avec
+// l'erreur Firestore "Unsupported field value: undefined" juste apres une
+// fusion de doublons (voir v65) : la fiche gardee pouvait se retrouver avec
+// un champ "favorite" valant litteralement `undefined` (quand ni l'une ni
+// l'autre des fiches fusionnees n'etait favorite), que Firestore refuse. Deux
+// correctifs : mergeLibraryDuplicates force desormais ce champ en vrai/faux
+// (jamais undefined), et pushBackupToCloud repart par securite du JSON deja
+// calcule (qui elimine tout champ undefined) plutot que des objets JS
+// d'origine, pour empecher ce genre de plantage quelle qu'en soit la cause.)
+// Le titre d'un exercice dans le detail d'une seance passe aussi en bleu.
 const APP_SHELL = [
   "./",
   "./index.html",

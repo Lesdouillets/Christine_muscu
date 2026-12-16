@@ -3300,7 +3300,13 @@ async function mergeLibraryDuplicates() {
         await Db.updateExerciseSession({ ...es, libraryExerciseId: keeper.id });
         movedSessions++;
       }
-      keeper.favorite = keeper.favorite || loser.favorite;
+      // !! plutôt que || seul : si ni l'un ni l'autre n'avait de champ
+      // "favorite", keeper.favorite||loser.favorite vaut `undefined` (pas
+      // `false`), et Firestore refuse un champ valant littéralement
+      // `undefined` lors de la synchro (voir le commentaire sur `sanitized`
+      // dans pushBackupToCloud, js/sync.js) - erreur rencontrée par Christine
+      // juste après une fusion de doublons.
+      keeper.favorite = !!(keeper.favorite || loser.favorite);
       keeper.usageCount = (keeper.usageCount || 0) + (loser.usageCount || 0);
       await Db.deleteLibraryExercise(loser.id);
     }
