@@ -763,18 +763,17 @@ async function buildExerciseCard(session, ex, last) {
   });
   body.appendChild(repsStepper);
 
-  // tours
+  // tours - chronologie verticale : seul le tour en cours (le premier non
+  // validé, ou le dernier si tous le sont) s'ouvre en grand avec reps/poids
+  // modifiables en tapant dessus ; les autres restent compacts avec une
+  // pastille numérotée - UX reprise de la "vue focus" inspirée d'une app de
+  // référence (demande de Christine du 16/12/2026), tout en gardant
+  // l'accordéon par exercice (elle a explicitement demandé de NE PAS passer
+  // au carrousel d'onglets de cette app de référence).
   const roundsWrap = document.createElement("div");
-  roundsWrap.className = "rounds-wrap";
-  roundsWrap.appendChild(buildRoundFull(session, ex, 0));
-  if (session.tours > 1) {
-    const compactWrap = document.createElement("div");
-    compactWrap.className = "rounds-compact-wrap";
-    for (let r = 1; r < session.tours; r++) {
-      compactWrap.appendChild(buildRoundCompact(session, ex, r));
-    }
-    roundsWrap.appendChild(compactWrap);
-  }
+  roundsWrap.className = "rounds-timeline";
+  roundsWrap.dataset.exerciseSessionId = ex.id;
+  renderRoundsTimeline(roundsWrap, session, ex);
   body.appendChild(roundsWrap);
 
   // Changer d'exercice / supprimer cet exercice de la seance - a la demande
@@ -878,6 +877,32 @@ function roundReps(ex, i) {
   const r = ex.rounds && ex.rounds[i];
   return (r && typeof r.reps === "number") ? r.reps : ex.targetReps;
 }
+// Un tour "validé" (coché via le bouton check de la carte active - demande
+// de Christine, maquette "vue focus" du 16/12/2026) fait avancer la
+// chronologie au tour suivant. Distinct du simple fait d'avoir un poids
+// enregistré : Christine peut vouloir ajuster un tour déjà rempli sans pour
+// autant le "terminer".
+function roundValidated(ex, i) {
+  const r = ex.rounds && ex.rounds[i];
+  return !!(r && r.validated);
+}
+// Le tour "actif" (carte ouverte en grand dans la chronologie) : le premier
+// tour pas encore validé, ou le dernier tour si tous le sont déjà - même
+// logique que la maquette (activeIndex = firstPending, ou le dernier tour
+// si firstPending === -1).
+function activeRoundIndex(ex, tours) {
+  for (let i = 0; i < tours; i++) {
+    if (!roundValidated(ex, i)) return i;
+  }
+  return tours - 1;
+}
+function buildRoundDot(index, state) {
+  const dot = document.createElement("span");
+  dot.className = "round-dot round-dot-" + state;
+  dot.textContent = `${index + 1}`;
+  dot.setAttribute("aria-label", `Tour ${index + 1}`);
+  return dot;
+}
 
 // Si un tour n'a pas de poids saisi, on considère que c'est le même que le
 // dernier tour renseigné avant lui (à la demande de Christine) - pas
@@ -916,6 +941,43 @@ async function saveRound(ex, index, patch) {
   startRestTimer();
 }
 
+// Édition du poids total d'un tour via une saisie libre (utilisée par le
+// gros chiffre tapable de la carte active ET par le chip du tour compact -
+// mutualisé pour ne pas dupliquer la conversion barre/haltères). Retourne
+// null si l'utilisateur annule ou saisit une valeur invalide.
+async function promptEditRoundWeight(ex, index) {
+  const current = roundWeight(ex, index) || lastKnownWeight(ex, index);
+  const promptVal = prompt("Nouveau poids total (kg) pour ce tour :", current ? (ex.type === "barre" ? current.bar + current.added * 2 : current.perHand) : "");
+  if (promptVal === null) return null;
+  // Même correction de virgule française que le champ "libre" du bloc poids.
+  const val = parseFloat(String(promptVal).replace(",", "."));
+  if (isNaN(val)) return null;
+  const bar = current ? current.bar : 15;
+  const w2 = ex.type === "barre" ? { bar, added: Math.max(0, (val - bar) / 2) } : { perHand: val };
+  const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
+  await saveRound(ex, index, { weight: w2 });
+  // `val` est le poids TOTAL pour la barre, mais PAR MAIN pour les haltères -
+  // il faut le doubler pour comparer au record, qui est toujours une charge
+  // totale (voir bestKnownWeightForLibraryExercise).
+  const newTotal = ex.type === "barre" ? val : val * 2;
+  return { w2, prevBest, newTotal };
+}
+
+// Pas de la carte active (+/- sur le gros chiffre poids) : par incréments de
+// 10 kg au total pour la barre (= 5 kg ajoutés par côté, même granularité
+// que les boutons segmentés), 5 kg pour les haltères (même pas que leurs
+// boutons segmentés).
+async function stepRoundWeight(ex, index, deltaTotal) {
+  const current = roundWeight(ex, index) || (ex.type === "barre" ? { bar: 15, added: 5 } : { perHand: 5 });
+  const w2 = ex.type === "barre"
+    ? { bar: current.bar, added: Math.max(0, current.added + deltaTotal / 2) }
+    : { perHand: Math.max(0, current.perHand + deltaTotal) };
+  const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
+  await saveRound(ex, index, { weight: w2 });
+  const newTotal = ex.type === "barre" ? w2.bar + w2.added * 2 : w2.perHand * 2;
+  return { w2, prevBest, newTotal };
+}
+
 function buildFeelRow(ex, index, compact) {
   const row = document.createElement("div");
   row.className = "feel-row" + (compact ? " compact-feel" : "");
@@ -935,102 +997,153 @@ function buildFeelRow(ex, index, compact) {
   return row;
 }
 
-function buildRoundFull(session, ex, index) {
-  const row = document.createElement("div");
-  row.className = "round-row";
-  const label = document.createElement("div");
-  label.className = "round-label";
-  label.textContent = "Tour 1";
-  row.appendChild(label);
+// Carte du tour actif dans la chronologie (demande de Christine, maquette
+// "vue focus" du 16/12/2026) : reps et poids affichés en gros chiffre,
+// modifiables en tapant dessus ou via +/-, plus un bouton "valider" qui fait
+// avancer la chronologie. Le détail barre/poids ajouté (nécessaire au
+// calculateur de plaques) reste accessible via un petit panneau dépliable
+// sous la ligne principale, pour ne pas perdre cette précision.
+function buildRoundActive(session, ex, index) {
+  const card = document.createElement("div");
+  card.className = "round-row";
 
-  // Répétitions de ce tour, éditables directement ici (voir roundReps
-  // ci-dessus) - même habillage que le stepper "répétitions par tour" déjà
-  // utilisé au niveau de l'exercice, pour rester cohérent visuellement.
-  const roundReaps = document.createElement("div");
-  roundReaps.className = "reps-stepper round-reps-stepper";
-  roundReaps.innerHTML = `
-    <span class="field-label">Répétitions de ce tour</span>
-    <div class="stepper-ctrl">
-      <button data-step="-1" aria-label="Moins de répétitions">–</button>
-      <span class="num">${roundReps(ex, index)}</span>
-      <button data-step="1" aria-label="Plus de répétitions">+</button>
+  const main = document.createElement("div");
+  main.className = "round-row-main";
+
+  const repsBlock = document.createElement("div");
+  repsBlock.className = "round-block";
+  repsBlock.innerHTML = `
+    <div class="round-block-label">reps</div>
+    <button type="button" class="round-block-num reps-num">${roundReps(ex, index)}</button>
+    <div class="round-block-steppers">
+      <button type="button" data-step="-1" aria-label="Moins une répétition">&minus;</button>
+      <button type="button" data-step="1" aria-label="Plus une répétition">+</button>
     </div>
   `;
-  roundReaps.querySelectorAll("button").forEach((btn) => {
+  repsBlock.querySelector(".reps-num").addEventListener("click", async () => {
+    const val = prompt("Nombre de répétitions pour ce tour :", String(roundReps(ex, index)));
+    if (val === null) return;
+    const n = parseInt(val, 10);
+    if (isNaN(n) || n < 1) return;
+    await saveRound(ex, index, { reps: n });
+    await refreshRoundsTimelineFor(ex.id);
+  });
+  repsBlock.querySelectorAll(".round-block-steppers button").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const next = Math.max(1, roundReps(ex, index) + parseInt(btn.dataset.step, 10));
       await saveRound(ex, index, { reps: next });
-      roundReaps.querySelector(".num").textContent = next;
-      await refreshCompactRoundsFor(ex.id);
+      await refreshRoundsTimelineFor(ex.id);
     });
   });
-  row.appendChild(roundReaps);
+  main.appendChild(repsBlock);
 
+  let wb = null;
   if (isWeightlessType(ex.type)) {
     const note = document.createElement("div");
-    note.className = "bodyweight-note";
-    note.textContent = ex.type === "elastique" ? "Élastique - pas de charge à saisir." : "Poids du corps - pas de charge à saisir.";
-    row.appendChild(note);
+    note.className = "round-block";
+    note.innerHTML = `<div class="bodyweight-note">${ex.type === "elastique" ? "Élastique - pas de charge à saisir." : "Poids du corps - pas de charge à saisir."}</div>`;
+    main.appendChild(note);
   } else {
-    const wb = document.createElement("div");
-    wb.className = "weight-block";
-    const w = roundWeight(ex, index) || (ex.type === "barre" ? { bar: 15, added: 5 } : { perHand: 5 });
+    main.appendChild(Object.assign(document.createElement("div"), { className: "round-block-divider" }));
 
+    const weightBlock = document.createElement("div");
+    weightBlock.className = "round-block";
+    const totalOf = (w) => (ex.type === "barre" ? w.bar + w.added * 2 : w.perHand);
+    const w0 = roundWeight(ex, index) || (ex.type === "barre" ? { bar: 15, added: 5 } : { perHand: 5 });
+    weightBlock.innerHTML = `
+      <div class="round-block-label">kg</div>
+      <button type="button" class="round-block-num weight-num">${totalOf(w0)}</button>
+      <div class="round-block-steppers">
+        <button type="button" data-delta="${ex.type === "barre" ? -10 : -5}" aria-label="Moins de poids">&minus;</button>
+        <button type="button" data-delta="${ex.type === "barre" ? 10 : 5}" aria-label="Plus de poids">+</button>
+      </div>
+    `;
+    weightBlock.querySelector(".weight-num").addEventListener("click", async () => {
+      const result = await promptEditRoundWeight(ex, index);
+      if (!result) return;
+      await refreshRoundsTimelineFor(ex.id, { showRecordAtIndex: result.prevBest > 0 && result.newTotal > result.prevBest ? index : undefined });
+    });
+    weightBlock.querySelectorAll(".round-block-steppers button").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const result = await stepRoundWeight(ex, index, parseFloat(btn.dataset.delta));
+        await refreshRoundsTimelineFor(ex.id, { showRecordAtIndex: result.prevBest > 0 && result.newTotal > result.prevBest ? index : undefined });
+      });
+    });
+    main.appendChild(weightBlock);
+
+    // Détail barre/poids ajouté (ou haltère) - repliable, pour garder la
+    // précision nécessaire au calculateur de plaques sans encombrer la
+    // ligne principale reps/poids/valider.
+    wb = document.createElement("div");
+    wb.className = "weight-block weight-block-detail";
     if (ex.type === "barre") {
       wb.innerHTML = `
         <div class="field-label">Barre utilisée</div>
         <div class="seg" data-role="bar">
-          <button data-val="15" class="${w.bar === 15 ? "sel" : ""}">15 kg</button>
-          <button data-val="20" class="${w.bar === 20 ? "sel" : ""}">20 kg</button>
+          <button data-val="15" class="${w0.bar === 15 ? "sel" : ""}">15 kg</button>
+          <button data-val="20" class="${w0.bar === 20 ? "sel" : ""}">20 kg</button>
         </div>
         <div class="field-label">Poids ajouté (par côté)</div>
         <div class="seg" data-role="added">
-          <button data-val="0" class="${w.added === 0 ? "sel" : ""}">0</button>
-          <button data-val="5" class="${w.added === 5 ? "sel" : ""}">2×5</button>
-          <button data-val="10" class="${w.added === 10 ? "sel" : ""}">2×10</button>
-          <button data-val="15" class="${w.added === 15 ? "sel" : ""}">2×15</button>
-          <button data-val="20" class="${w.added === 20 ? "sel" : ""}">2×20</button>
+          <button data-val="0" class="${w0.added === 0 ? "sel" : ""}">0</button>
+          <button data-val="5" class="${w0.added === 5 ? "sel" : ""}">2×5</button>
+          <button data-val="10" class="${w0.added === 10 ? "sel" : ""}">2×10</button>
+          <button data-val="15" class="${w0.added === 15 ? "sel" : ""}">2×15</button>
+          <button data-val="20" class="${w0.added === 20 ? "sel" : ""}">2×20</button>
           <button data-val="libre" class="libre-btn">libre</button>
         </div>
         <div class="libre-row"><span>2 ×</span><input type="text" inputmode="decimal" placeholder="ex. 12,5"><span>kg</span></div>
-        <div class="weight-total"></div>
         <div class="plate-line"></div>
-        <div class="record-banner">🏆 Nouveau record personnel sur cet exercice !</div>
       `;
     } else {
       wb.innerHTML = `
         <div class="field-label">Haltère (par main)</div>
         <div class="seg" data-role="perHand">
-          <button data-val="5" class="${w.perHand === 5 ? "sel" : ""}">5 kg</button>
-          <button data-val="10" class="${w.perHand === 10 ? "sel" : ""}">10 kg</button>
-          <button data-val="15" class="${w.perHand === 15 ? "sel" : ""}">15 kg</button>
-          <button data-val="20" class="${w.perHand === 20 ? "sel" : ""}">20 kg</button>
+          <button data-val="5" class="${w0.perHand === 5 ? "sel" : ""}">5 kg</button>
+          <button data-val="10" class="${w0.perHand === 10 ? "sel" : ""}">10 kg</button>
+          <button data-val="15" class="${w0.perHand === 15 ? "sel" : ""}">15 kg</button>
+          <button data-val="20" class="${w0.perHand === 20 ? "sel" : ""}">20 kg</button>
           <button data-val="libre" class="libre-btn">libre</button>
         </div>
         <div class="libre-row"><span>par main :</span><input type="text" inputmode="decimal" placeholder="ex. 17,5"><span>kg</span></div>
-        <div class="record-banner">🏆 Nouveau record personnel sur cet exercice !</div>
       `;
     }
-    wireWeightBlock(wb, ex, index, w);
-    row.appendChild(wb);
+    wireWeightBlock(wb, ex, index, w0);
   }
 
-  row.appendChild(buildFeelRow(ex, index, false));
-  return row;
+  const validateBtn = document.createElement("button");
+  validateBtn.type = "button";
+  validateBtn.className = "round-validate";
+  validateBtn.setAttribute("aria-label", "Valider ce tour");
+  validateBtn.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg>`;
+  validateBtn.addEventListener("click", async () => {
+    await saveRound(ex, index, { validated: true });
+    await refreshRoundsTimelineFor(ex.id);
+  });
+  main.appendChild(validateBtn);
+
+  card.appendChild(main);
+  // Détail barre/poids ajouté toujours visible (pas replié) : c'est lui qui
+  // alimente le calculateur de plaques, une fonctionnalité que Christine
+  // utilise à chaque séance - mieux vaut ne pas la cacher derrière un
+  // bouton supplémentaire.
+  if (wb) card.appendChild(wb);
+  const recordBanner = document.createElement("div");
+  recordBanner.className = "record-banner";
+  recordBanner.textContent = "🏆 Nouveau record personnel sur cet exercice !";
+  card.appendChild(recordBanner);
+
+  card.appendChild(buildFeelRow(ex, index, false));
+  return card;
 }
 
 function wireWeightBlock(wb, ex, index, currentWeight) {
   const updateTotal = (w) => {
-    const totalEl = wb.querySelector(".weight-total");
-    if (totalEl && ex.type === "barre") {
-      // Le total s'affiche en gros chiffre (demande de Christine, benchmark
-      // concurrents du 16/12/2026 : rendre le poids plus visible/affirmé) -
-      // le détail barre+ajouté est repris dans .plate-line juste en dessous
-      // (les tests lisent .text_content() sur chacun des deux, séparément).
-      totalEl.innerHTML = `${w.bar + w.added * 2}<span class="wt-unit">kg</span>`;
-    }
     // Calculateur de plaques (demande de Christine, benchmark concurrents du
-    // 16/12/2026) - uniquement pour la barre, le poids ajouté PAR CÔTÉ.
+    // 16/12/2026) - uniquement pour la barre, le poids ajouté PAR CÔTÉ. Le
+    // gros chiffre total vit maintenant dans le bloc principal de la carte
+    // active (round-block "kg"), ce panneau de détail ne garde que la
+    // composition barre+ajouté nécessaire aux plaques.
     const plateEl = wb.querySelector(".plate-line");
     if (plateEl && ex.type === "barre") {
       const composition = `${w.bar} kg + 2×${w.added}`;
@@ -1067,12 +1180,11 @@ function wireWeightBlock(wb, ex, index, currentWeight) {
         const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
         await saveRound(ex, index, { weight: w });
         updateTotal(w);
-        if (prevBest > 0 && weightTotalOf(w) > prevBest) showRecordBanner(wb);
-        // Les tours suivants (non renseignés) affichent "comme avant" en
-        // héritant de ce poids - il faut reconstruire leurs pastilles pour
-        // que ça se voie tout de suite, sans attendre de refermer/rouvrir
-        // la carte.
-        await refreshCompactRoundsFor(ex.id);
+        // Reconstruit toute la chronologie du tour (gros chiffre, tours
+        // suivants qui héritent "comme avant", etc.) - voir
+        // refreshRoundsTimelineFor ; referme ce panneau de détail, ce qui
+        // est un compromis acceptable pour garder la logique simple.
+        await refreshRoundsTimelineFor(ex.id, { showRecordAtIndex: prevBest > 0 && weightTotalOf(w) > prevBest ? index : undefined });
       });
     });
   });
@@ -1091,45 +1203,54 @@ function wireWeightBlock(wb, ex, index, currentWeight) {
       const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
       await saveRound(ex, index, { weight: w });
       updateTotal(w);
-      if (prevBest > 0 && weightTotalOf(w) > prevBest) showRecordBanner(wb);
-      await refreshCompactRoundsFor(ex.id);
+      await refreshRoundsTimelineFor(ex.id, { showRecordAtIndex: prevBest > 0 && weightTotalOf(w) > prevBest ? index : undefined });
     });
   });
 }
 
-// Reconstruit uniquement les pastilles de tours compacts (2e tour et
-// suivants) d'une carte d'exercice donnée, sans tout re-render/refermer la
-// carte comme le ferait renderExerciseList() - plus léger et ça ne fait pas
-// "sauter" l'écran pendant la saisie du 1er tour.
-async function refreshCompactRoundsFor(exerciseSessionId) {
-  const item = document.querySelector(`.acc-item[data-exercise-session-id="${exerciseSessionId}"]`);
-  if (!item) return;
-  const compactWrap = item.querySelector(".rounds-compact-wrap");
-  if (!compactWrap) return;
+// Construit (ou reconstruit en place) toute la chronologie des tours d'un
+// exercice : le premier tour pas encore validé (ou le dernier si tous le
+// sont) s'affiche en carte active, les autres en lignes compactes - voir
+// activeRoundIndex. Appelée au premier rendu de la carte ET après chaque
+// changement (reps, poids, validation), pour que la position de la carte
+// active se décale correctement dans la liste.
+function renderRoundsTimeline(wrap, session, ex) {
+  wrap.innerHTML = "";
+  const activeIndex = activeRoundIndex(ex, session.tours);
+  for (let r = 0; r < session.tours; r++) {
+    const item = document.createElement("div");
+    item.className = "round-item";
+    item.dataset.roundIndex = r;
+    item.appendChild(buildRoundDot(r, r === activeIndex ? "active" : roundValidated(ex, r) ? "done" : "pending"));
+    item.appendChild(r === activeIndex ? buildRoundActive(session, ex, r) : buildRoundCompact(session, ex, r));
+    wrap.appendChild(item);
+  }
+}
+
+// Reconstruit la chronologie des tours d'un exercice donné après un
+// changement (reps, poids, validation) - sans tout re-render/refermer la
+// carte d'exercice comme le ferait renderExerciseList(). `showRecordAtIndex`
+// affiche le bandeau "nouveau record" sur le tour concerné une fois la
+// chronologie reconstruite (sa rangée DOM précédente a été remplacée).
+async function refreshRoundsTimelineFor(exerciseSessionId, options) {
+  const wrap = document.querySelector(`.rounds-timeline[data-exercise-session-id="${exerciseSessionId}"]`);
+  if (!wrap) return;
   const session = await Db.getSession(currentSessionId);
   const all = await Db.getExerciseSessionsForSession(currentSessionId);
   const ex = all.find((e) => e.id === exerciseSessionId);
   if (!ex || !session) return;
-  compactWrap.innerHTML = "";
-  for (let r = 1; r < session.tours; r++) {
-    compactWrap.appendChild(buildRoundCompact(session, ex, r));
+  renderRoundsTimeline(wrap, session, ex);
+  if (options && typeof options.showRecordAtIndex === "number") {
+    const item = wrap.querySelector(`.round-item[data-round-index="${options.showRecordAtIndex}"]`);
+    if (item) showRecordBanner(item);
   }
 }
 
 function buildRoundCompact(session, ex, index) {
   const row = document.createElement("div");
   row.className = "round-compact";
-  // Sert à retrouver cette rangée après un refreshCompactRoundsFor() (voir
-  // plus bas) - sans cet attribut, impossible de redonner la classe "show"
-  // du bandeau record à la BONNE rangée une fois le tour reconstruit.
-  row.dataset.roundIndex = index;
   const top = document.createElement("div");
   top.className = "rc-top";
-  const label = document.createElement("span");
-  label.className = "rc-label";
-  label.textContent = `${index + 1}`;
-  label.setAttribute("aria-label", `Tour ${index + 1}`);
-  top.appendChild(label);
 
   // Reps de ce tour, éditables en tapant dessus (même mécanique que le chip
   // poids juste en dessous) - demande de Christine du 16/12/2026.
@@ -1142,7 +1263,7 @@ function buildRoundCompact(session, ex, index) {
     const val = parseInt(promptVal, 10);
     if (isNaN(val) || val < 1) return;
     await saveRound(ex, index, { reps: val });
-    await refreshCompactRoundsFor(ex.id);
+    await refreshRoundsTimelineFor(ex.id);
   });
   top.appendChild(repsChip);
 
@@ -1155,48 +1276,17 @@ function buildRoundCompact(session, ex, index) {
       ? weightLabel(ex.type, w) + (explicitWeight ? "" : " (comme avant)") + " ✎"
       : "définir le poids ✎";
     chip.addEventListener("click", async () => {
-      const current = roundWeight(ex, index) || lastKnownWeight(ex, index);
-      const promptVal = prompt("Nouveau poids total (kg) pour ce tour :", current ? (ex.type === "barre" ? current.bar + current.added * 2 : current.perHand) : "");
-      if (promptVal === null) return;
-      // Même correction de virgule française que le champ "libre" ci-dessus.
-      const val = parseFloat(String(promptVal).replace(",", "."));
-      if (isNaN(val)) return;
-      let w2;
-      if (ex.type === "barre") {
-        const bar = current ? current.bar : 15;
-        w2 = { bar, added: Math.max(0, (val - bar) / 2) };
-      } else {
-        w2 = { perHand: val };
-      }
-      // Record personnel en direct (demande de Christine, benchmark
-      // concurrents du 16/12/2026) - même logique que dans wireWeightBlock
-      // ci-dessus, pour les tours 2+ saisis via ce chip. Ce tour est exclu
-      // de la comparaison (voir bestKnownWeightForLibraryExercise).
-      const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
-      await saveRound(ex, index, { weight: w2 });
-      // `val` est le poids TOTAL saisi pour la barre (bar + 2×added), mais
-      // le poids PAR MAIN pour les haltères (voir le prompt ci-dessus et
-      // w2 = { perHand: val }) - il faut le doubler pour comparer au record,
-      // qui est toujours une charge totale (voir bestKnownWeightForLibraryExercise
-      // et weightTotalOf dans wireWeightBlock).
-      const newTotal = ex.type === "barre" ? val : val * 2;
-      // Les tours APRES celui-ci peuvent hériter de ce nouveau poids s'ils
-      // ne sont pas eux-mêmes renseignés - il faut les reconstruire aussi.
-      // ATTENTION : ce refresh remplace cette rangée (et son bandeau record)
-      // par une toute neuve - le bandeau doit donc être affiché APRES, sur
-      // la rangée fraîchement reconstruite, sinon refreshCompactRoundsFor()
-      // efface la classe "show" qu'on vient tout juste d'ajouter (bug
-      // corrigé le 16/12/2026 : le bandeau ne s'affichait jamais sur les
-      // tours 2+ a cause de cet ordre).
-      await refreshCompactRoundsFor(ex.id);
-      if (prevBest > 0 && newTotal > prevBest) {
-        const refreshedRow = document.querySelector(
-          `.acc-item[data-exercise-session-id="${ex.id}"] .round-compact[data-round-index="${index}"]`
-        );
-        if (refreshedRow) showRecordBanner(refreshedRow);
-      }
+      const result = await promptEditRoundWeight(ex, index);
+      if (!result) return;
+      await refreshRoundsTimelineFor(ex.id, { showRecordAtIndex: result.prevBest > 0 && result.newTotal > result.prevBest ? index : undefined });
     });
     top.appendChild(chip);
+  }
+  if (roundValidated(ex, index)) {
+    const doneTag = document.createElement("span");
+    doneTag.className = "rc-done";
+    doneTag.textContent = "fait";
+    top.appendChild(doneTag);
   }
   row.appendChild(top);
   const recordBanner = document.createElement("div");

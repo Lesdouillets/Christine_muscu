@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v57";
+const CACHE_NAME = "carnet-muscu-v58";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -240,6 +240,18 @@ const CACHE_NAME = "carnet-muscu-v57";
 // ont été faits pendant une même séance (le graphique continue de tracer le
 // poids du DERNIER tour, décision du 14/09/2026 inchangée - seul l'affichage
 // complémentaire est ajouté)
+// (v58 : correction suite retour de Christine "tu n'as pas pris en compte
+// les nouveaux écrans de la page séance" - la v57 n'avait ajouté les reps
+// par tour que sous forme d'un simple stepper, sans reprendre la UX de la
+// maquette "vue focus". Cette version refait l'écran séance pour de vrai :
+// chronologie verticale des tours avec pastille numérotée (bleu plein =
+// actif, teinté = fait, blanc = en attente), seul le premier tour non
+// validé s'ouvre en grande carte avec REPS et KG en gros chiffre
+// modifiables en tapant dessus ou via +/-, et un bouton rond "valider" qui
+// fait avancer la chronologie au tour suivant. Le détail barre/poids ajouté
+// reste visible juste en dessous (nécessaire au calculateur de plaques).
+// L'accordéon par exercice est conservé tel quel (pas de carrousel
+// d'onglets), comme demandé explicitement par Christine.
 const APP_SHELL = [
   "./",
   "./index.html",
