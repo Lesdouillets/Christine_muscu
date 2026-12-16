@@ -2,8 +2,9 @@
 
 :root{
   --bg:#fdfaf6;--surface:#fffefc;--surface-2:#e9f1f8;--raised:#d9e8f2;
-  --line:#c9dce9;--ink:#182530;--muted:#6d8495;
+  --line:#c9dce9;--ink:#182530;--muted:#51606d;
   --accent:#e8460f;--accent-ink:#ffffff;
+  --accent-tint-06:rgba(232,70,15,.07);--accent-tint-16:rgba(232,70,15,.16);--accent-tint-35:rgba(232,70,15,.35);
   --good:#3d7a3a;--good-bg:#e2efdf;
   --warn:#c1580f;--warn-bg:#f9e6d4;
   --light:#2c6ba8;--light-bg:#e0ecf6;
@@ -52,7 +53,7 @@ button{font-family:inherit;}
 
 .list{padding:6px 16px 16px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;flex:1;min-height:0;}
 .empty-state{margin:24px 16px;text-align:center;color:var(--muted);font-size:.88rem;line-height:1.6;}
-.session-card{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;text-align:left;position:relative;}
+.session-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;text-align:left;position:relative;box-shadow:0 1px 2px rgba(24,37,48,.05),0 4px 14px rgba(24,37,48,.06);}
 .session-card-main{background:none;border:none;padding:0;display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;width:100%;}
 .session-card:hover{border-color:var(--accent);}
 .session-delete{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--surface);border:1px solid var(--line);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;}
@@ -61,6 +62,7 @@ button{font-family:inherit;}
 .session-date{font-family:'IBM Plex Mono';font-size:.74rem;color:var(--muted);}
 .session-meta{color:var(--muted);font-size:.76rem;}
 .session-title{font-weight:600;font-size:.93rem;color:var(--ink);}
+.session-exercises{color:var(--muted);font-size:.78rem;line-height:1.4;}
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;}
 .chip{font-size:.66rem;padding:3px 9px;border-radius:100px;font-weight:500;border:1px solid var(--line);color:var(--muted);}
 .chip.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent;}
@@ -192,9 +194,9 @@ button{font-family:inherit;}
 .progress-table td{padding:7px 4px;border-bottom:1px solid var(--line);color:var(--ink);font-family:'IBM Plex Mono';}
 .progress-empty{margin:24px 16px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.6;}
 
-.acc-list{display:flex;flex-direction:column;gap:8px;}
-.acc-item{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
-.acc-item.open{border-color:var(--accent);}
+.acc-list{display:flex;flex-direction:column;gap:10px;}
+.acc-item{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(24,37,48,.05),0 4px 14px rgba(24,37,48,.06);}
+.acc-item.open{border-color:var(--accent);box-shadow:0 1px 2px rgba(24,37,48,.05),0 6px 18px var(--accent-tint-16);}
 .acc-head{width:100%;background:none;border:none;padding:12px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;}
 .acc-head-main{display:flex;flex-direction:column;gap:3px;min-width:0;}
 .acc-name{font-family:var(--font-display);font-weight:600;font-size:1.05rem;color:var(--ink);text-transform:uppercase;letter-spacing:.01em;}
@@ -221,6 +223,17 @@ button{font-family:inherit;}
 
 .reps-stepper,.session-tours-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 13px;}
 .session-tours-row{margin:0 16px 12px;}
+
+/* Minuteur de repos automatique (demande de Christine, benchmark concurrents
+   du 16/12/2026) - barre persistante en haut de l'écran séance, visible dès
+   qu'un tour est validé (voir startRestTimer() dans app.js), au-dessus de la
+   liste des exercices plutôt que dans une modale séparée. */
+.rest-timer-bar{display:flex;align-items:center;gap:8px;margin:0 16px 12px;background:var(--surface);border:1.5px solid var(--accent-tint-16);border-radius:12px;padding:8px 10px;box-shadow:0 1px 2px rgba(24,37,48,.05),0 4px 14px rgba(24,37,48,.06);}
+.rest-timer-bar[hidden]{display:none;}
+.rest-timer-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;}
+.rest-timer-value{flex:1;text-align:center;font-family:'IBM Plex Mono';font-weight:800;font-size:1.1rem;color:#ffffff;background:var(--accent);border-radius:8px;padding:4px 0;font-variant-numeric:tabular-nums;}
+.rest-timer-bar button{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:.74rem;font-weight:700;padding:6px 9px;cursor:pointer;}
+#rest-timer-stop{color:var(--muted);padding:6px 10px;}
 .stepper-ctrl{display:flex;align-items:center;gap:12px;}
 .stepper-ctrl button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:1rem;cursor:pointer;}
 .stepper-ctrl .num{font-family:'IBM Plex Mono';font-size:1.05rem;font-weight:600;min-width:2.4ch;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink);}
@@ -237,17 +250,26 @@ button{font-family:inherit;}
 .libre-row.open{display:flex;}
 .libre-row input{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-family:'IBM Plex Mono';font-size:.82rem;color:var(--ink);}
 .libre-row span{font-size:.76rem;color:var(--muted);font-family:'IBM Plex Mono';}
-.weight-total{font-family:'IBM Plex Mono';font-size:.75rem;color:var(--muted);text-align:right;}
+.weight-total{font-family:'IBM Plex Mono';font-size:1.5rem;font-weight:800;color:var(--accent);text-align:left;line-height:1.1;}
+.weight-total .wt-unit{font-size:.85rem;font-weight:700;color:var(--muted);margin-left:3px;}
+.plate-line{font-size:.78rem;font-weight:600;color:var(--muted);text-align:left;}
 .bodyweight-note{font-size:.8rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;}
 
+/* Record personnel mis en avant en direct pendant la saisie (demande de
+   Christine, benchmark concurrents du 16/12/2026) - caché par défaut, montré
+   brièvement par showRecordBanner() dans app.js quand le poids saisi dépasse
+   le record déjà connu pour cet exercice. */
+.record-banner{display:none;align-items:center;gap:6px;background:var(--good);color:#ffffff;border-radius:9px;padding:8px 11px;font-size:.78rem;font-weight:800;box-shadow:0 3px 10px rgba(61,122,58,.35);}
+.record-banner.show{display:flex;}
+
 .rounds-wrap{display:flex;flex-direction:column;gap:8px;}
-.round-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;}
-.round-label{font-size:.78rem;font-weight:600;color:var(--ink);}
+.round-row{background:var(--accent-tint-06);border:1.5px solid var(--accent-tint-16);border-radius:14px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;}
+.round-label{display:inline-block;align-self:flex-start;font-size:.68rem;font-weight:800;color:var(--accent-ink);background:var(--accent);border-radius:7px;padding:3px 9px;text-transform:uppercase;letter-spacing:.04em;}
 .rounds-compact-wrap{display:flex;flex-direction:column;gap:6px;}
 .round-compact{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:6px;}
 .rc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-.rc-label{font-size:.74rem;font-weight:600;color:var(--ink);white-space:nowrap;}
-.rc-weight{font-family:'IBM Plex Mono';font-size:.7rem;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:100px;padding:3px 10px;cursor:pointer;white-space:nowrap;}
+.rc-label{flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--accent-tint-16);color:var(--accent);font-size:.72rem;font-weight:800;white-space:nowrap;display:flex;align-items:center;justify-content:center;}
+.rc-weight{font-family:'IBM Plex Mono';font-size:.74rem;font-weight:600;color:var(--ink);background:var(--surface-2);border:1.5px solid var(--line);border-radius:100px;padding:4px 11px;cursor:pointer;white-space:nowrap;}
 
 .feel-row{display:flex;gap:7px;}
 .feel-btn{flex:1;padding:9px 4px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:.72rem;font-weight:600;cursor:pointer;text-align:center;}

@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v55";
+const CACHE_NAME = "carnet-muscu-v56";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -216,6 +216,22 @@ const CACHE_NAME = "carnet-muscu-v55";
 // remplit un tour hors ordre, et une migration corrige les séances déjà
 // enregistrées avec un trou avant ce correctif, sur cet appareil comme
 // celles reçues par synchro d'un appareil resté sur une ancienne version)
+// (v56 : à la demande de Christine suite au benchmark des apps concurrentes
+// du 16/12/2026 - minuteur de repos automatique après chaque tour validé,
+// calculateur de plaques par côté sur les exercices à barre, bandeau "nouveau
+// record personnel" affiché en direct dès qu'un tour dépasse le meilleur
+// poids connu pour cet exercice (corrigé pour ne pas se déclencher en
+// re-modifiant un même tour, et pour bien s'afficher sur les tours 2+), et
+// l'accueil affiche maintenant le nom des exercices de chaque séance passée
+// directement sur sa carte, sans avoir à l'ouvrir. Rafraîchissement visuel
+// (même demande, retour de Christine "je trouve encore un peu le design
+// fade") : cartes de séance/exercice avec une vraie ombre au lieu d'un
+// simple filet, libellé "Tour N" et minuteur en pastille pleine couleur,
+// bandeau record en vert plein, poids total du tour affiché en gros chiffre
+// (barre+ajouté et plaques repris juste en dessous), badges numérotés sur
+// les tours 2+, et des gris de texte plus foncés partout - pas de
+// changement de structure ni de données, uniquement du CSS + un petit
+// réaffichage du total de poids)
 const APP_SHELL = [
   "./",
   "./index.html",

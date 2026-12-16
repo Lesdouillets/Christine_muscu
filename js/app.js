@@ -28,6 +28,146 @@ function goTo(viewName) {
   document.querySelectorAll(".navitem").forEach((n) => n.classList.remove("sel"));
   document.querySelectorAll(`.navitem[data-nav="${viewName}"]`).forEach((n) => n.classList.add("sel"));
   history.pushState({ view: viewName }, "", location.pathname);
+  // Le minuteur de repos (voir plus bas) n'a de sens que sur l'écran séance -
+  // on l'arrête en le quittant plutôt que de le laisser tourner en silence
+  // sur un autre écran.
+  if (viewName !== "session") stopRestTimer();
+}
+
+// ---------- Minuteur de repos automatique (benchmark concurrents du
+// 16/12/2026, demande de Christine : présent chez Strong, Hevy, Jefit,
+// FitNotes et StrongLifts, absent du carnet de muscu) ----------
+//
+// Démarre à chaque tour validé (poids ou ressenti enregistré, voir
+// saveRound()) plutôt que dans une modale séparée : une barre persistante en
+// haut de l'écran séance (voir index.html), au-dessus de la liste des
+// exercices. La durée par défaut est globale (pas encore réglable par
+// exercice comme le matériel) et se souvient du dernier réglage fait avec
+// +15s/-15s d'une séance à l'autre.
+const REST_TIMER_DEFAULT_KEY = "carnet-muscu-rest-timer-default";
+let restTimerInterval = null;
+let restTimerRemaining = 0;
+
+function getRestTimerDefault() {
+  const v = parseInt(localStorage.getItem(REST_TIMER_DEFAULT_KEY), 10);
+  return Number.isFinite(v) && v > 0 ? v : 90;
+}
+
+function formatRestTime(totalSeconds) {
+  const s = Math.max(0, totalSeconds);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+
+function updateRestTimerDisplay() {
+  const el = document.getElementById("rest-timer-value");
+  if (el) el.textContent = formatRestTime(restTimerRemaining);
+}
+
+function stopRestTimer() {
+  if (restTimerInterval) clearInterval(restTimerInterval);
+  restTimerInterval = null;
+  const bar = document.getElementById("rest-timer-bar");
+  if (bar) bar.hidden = true;
+}
+
+function startRestTimer() {
+  const bar = document.getElementById("rest-timer-bar");
+  if (!bar) return;
+  if (restTimerInterval) clearInterval(restTimerInterval);
+  restTimerRemaining = getRestTimerDefault();
+  bar.hidden = false;
+  updateRestTimerDisplay();
+  restTimerInterval = setInterval(() => {
+    restTimerRemaining--;
+    updateRestTimerDisplay();
+    if (restTimerRemaining <= 0) {
+      // Vibration de fin de repos (silencieux si l'appareil/le navigateur ne
+      // la supporte pas - pas de notification système, pour rester simple).
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      stopRestTimer();
+    }
+  }, 1000);
+}
+
+function wireRestTimerBar() {
+  const bar = document.getElementById("rest-timer-bar");
+  if (!bar || bar.dataset.wired) return;
+  bar.dataset.wired = "1";
+  document.getElementById("rest-timer-minus").addEventListener("click", () => {
+    restTimerRemaining = Math.max(0, restTimerRemaining - 15);
+    localStorage.setItem(REST_TIMER_DEFAULT_KEY, String(Math.max(15, restTimerRemaining)));
+    updateRestTimerDisplay();
+  });
+  document.getElementById("rest-timer-plus").addEventListener("click", () => {
+    restTimerRemaining += 15;
+    localStorage.setItem(REST_TIMER_DEFAULT_KEY, String(restTimerRemaining));
+    updateRestTimerDisplay();
+  });
+  document.getElementById("rest-timer-stop").addEventListener("click", () => stopRestTimer());
+}
+
+// ---------- Calculateur de plaques (benchmark concurrents du 16/12/2026,
+// demande de Christine) ----------
+//
+// Jeu de plaques standard en kg (France/EU), du plus lourd au plus léger ;
+// décomposition gloutonne du poids ajouté PAR CÔTÉ (le champ "added" ne
+// concerne que les exercices à la barre - voir ex.type === "barre").
+const PLATE_SET = [25, 20, 15, 10, 5, 2.5, 1.25];
+function plateBreakdown(perSideKg) {
+  let remaining = Math.round(perSideKg * 100) / 100;
+  if (remaining <= 0) return null;
+  const parts = [];
+  for (const plate of PLATE_SET) {
+    let count = 0;
+    while (remaining >= plate - 0.001) {
+      remaining -= plate;
+      count++;
+    }
+    if (count > 0) parts.push(`${count}×${plate}`);
+  }
+  if (remaining > 0.01) {
+    parts.push(`+${Math.round(remaining * 100) / 100} kg non disponible avec ce jeu de plaques`);
+  }
+  return parts.join(" + ");
+}
+
+// ---------- Record personnel mis en avant en direct (benchmark concurrents
+// du 16/12/2026, demande de Christine) ----------
+//
+// Même calcul que computeRecordWeightLabel() plus haut, mais limité à UN
+// exercice de bibliothèque donné (pas tous confondus) : plus parlant pour
+// savoir si CE poids, sur CET exercice, bat ce qui a déjà été fait.
+// `excludeExerciseSessionId`/`excludeRoundIndex` : le tour qu'on est en train
+// de modifier (demande de Christine, benchmark concurrents du 16/12/2026,
+// corrigé le 16/12/2026 - sans cette exclusion, re-toucher le poids d'un
+// même tour déjà enregistré se battait contre sa PROPRE valeur précédente et
+// déclenchait un "nouveau record" à chaque ajustement, même en baissant puis
+// remontant légèrement un poids déjà saisi).
+async function bestKnownWeightForLibraryExercise(libraryExerciseId, type, excludeExerciseSessionId, excludeRoundIndex) {
+  if (!libraryExerciseId) return 0;
+  const all = await Db.getAllExerciseSessions();
+  let best = 0;
+  for (const es of all) {
+    if (es.libraryExerciseId !== libraryExerciseId) continue;
+    (es.rounds || []).forEach((round, i) => {
+      if (es.id === excludeExerciseSessionId && i === excludeRoundIndex) return;
+      if (!round || !round.weight) return;
+      const w = round.weight;
+      const total = type === "barre" ? w.bar + w.added * 2 : w.perHand * 2;
+      if (total > best) best = total;
+    });
+  }
+  return best;
+}
+
+function showRecordBanner(container) {
+  const banner = container.querySelector(".record-banner");
+  if (!banner) return;
+  banner.classList.add("show");
+  clearTimeout(banner._hideTimer);
+  banner._hideTimer = setTimeout(() => banner.classList.remove("show"), 4000);
 }
 
 // Traduit les mots anglais restés dans le nom des exercices du jeu de
@@ -256,6 +396,10 @@ async function renderJournal(filterText) {
     const exs = await Db.getExerciseSessionsForSession(s.id);
     const card = document.createElement("div");
     card.className = "session-card";
+    // Demande de Christine (16/12/2026, suite aux maquettes) : on voit les
+    // exercices d'une séance directement depuis l'accueil, sans avoir à
+    // l'ouvrir - l'historique des séances faites reste affiché comme avant.
+    const exerciseNamesLine = exs.map((e) => e.name).join(" · ");
     card.innerHTML = `
       <button class="session-card-main">
         <div class="session-top">
@@ -263,6 +407,7 @@ async function renderJournal(filterText) {
           <span class="session-meta">${exs.length} exercice${exs.length > 1 ? "s" : ""}</span>
         </div>
         <div class="session-title">${escapeHtml(s.title)}</div>
+        ${exerciseNamesLine ? `<div class="session-exercises">${escapeHtml(exerciseNamesLine)}</div>` : ""}
       </button>
       <button class="session-delete" title="Supprimer cette séance" aria-label="Supprimer cette séance">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/></svg>
@@ -755,6 +900,10 @@ async function saveRound(ex, index, patch) {
   }
   ex.rounds[index] = { ...(ex.rounds[index] || { round: index + 1 }), ...patch };
   await Db.updateExerciseSession(ex);
+  // Minuteur de repos : démarre à chaque tour validé (poids ou ressenti),
+  // voir plus haut - uniquement sur l'écran séance, qui est le seul endroit
+  // d'où saveRound() est appelé.
+  startRestTimer();
 }
 
 function buildFeelRow(ex, index, compact) {
@@ -812,6 +961,8 @@ function buildRoundFull(session, ex, index) {
         </div>
         <div class="libre-row"><span>2 ×</span><input type="text" inputmode="decimal" placeholder="ex. 12,5"><span>kg</span></div>
         <div class="weight-total"></div>
+        <div class="plate-line"></div>
+        <div class="record-banner">🏆 Nouveau record personnel sur cet exercice !</div>
       `;
     } else {
       wb.innerHTML = `
@@ -824,6 +975,7 @@ function buildRoundFull(session, ex, index) {
           <button data-val="libre" class="libre-btn">libre</button>
         </div>
         <div class="libre-row"><span>par main :</span><input type="text" inputmode="decimal" placeholder="ex. 17,5"><span>kg</span></div>
+        <div class="record-banner">🏆 Nouveau record personnel sur cet exercice !</div>
       `;
     }
     wireWeightBlock(wb, ex, index, w);
@@ -838,10 +990,25 @@ function wireWeightBlock(wb, ex, index, currentWeight) {
   const updateTotal = (w) => {
     const totalEl = wb.querySelector(".weight-total");
     if (totalEl && ex.type === "barre") {
-      totalEl.textContent = `total : ${w.bar} kg + 2×${w.added} kg = ${w.bar + w.added * 2} kg`;
+      // Le total s'affiche en gros chiffre (demande de Christine, benchmark
+      // concurrents du 16/12/2026 : rendre le poids plus visible/affirmé) -
+      // le détail barre+ajouté est repris dans .plate-line juste en dessous
+      // (les tests lisent .text_content() sur chacun des deux, séparément).
+      totalEl.innerHTML = `${w.bar + w.added * 2}<span class="wt-unit">kg</span>`;
+    }
+    // Calculateur de plaques (demande de Christine, benchmark concurrents du
+    // 16/12/2026) - uniquement pour la barre, le poids ajouté PAR CÔTÉ.
+    const plateEl = wb.querySelector(".plate-line");
+    if (plateEl && ex.type === "barre") {
+      const composition = `${w.bar} kg + 2×${w.added}`;
+      plateEl.textContent = w.added > 0
+        ? `${composition} · plaques par côté : ${plateBreakdown(w.added)}`
+        : `${composition} · barre seule, pas de poids à ajouter`;
     }
   };
   updateTotal(currentWeight);
+
+  const weightTotalOf = (w) => (ex.type === "barre" ? w.bar + w.added * 2 : w.perHand * 2);
 
   wb.querySelectorAll(".seg").forEach((seg) => {
     seg.querySelectorAll("button").forEach((btn) => {
@@ -858,8 +1025,16 @@ function wireWeightBlock(wb, ex, index, currentWeight) {
         const role = seg.dataset.role;
         const w = { ...(roundWeight(ex, index) || (ex.type === "barre" ? { bar: 15, added: 5 } : { perHand: 5 })) };
         w[role] = parseFloat(btn.dataset.val);
+        // Record personnel en direct (demande de Christine, benchmark
+        // concurrents du 16/12/2026) - comparé AVANT d'enregistrer le
+        // nouveau poids, sinon le record "précédent" serait déjà celui
+        // qu'on vient de saisir. Ce tour (ex.id + index) est exclu de la
+        // comparaison : sinon rajuster plusieurs fois le poids d'un même
+        // tour se battrait contre sa propre valeur juste sauvegardée.
+        const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
         await saveRound(ex, index, { weight: w });
         updateTotal(w);
+        if (prevBest > 0 && weightTotalOf(w) > prevBest) showRecordBanner(wb);
         // Les tours suivants (non renseignés) affichent "comme avant" en
         // héritant de ce poids - il faut reconstruire leurs pastilles pour
         // que ça se voie tout de suite, sans attendre de refermer/rouvrir
@@ -880,8 +1055,10 @@ function wireWeightBlock(wb, ex, index, currentWeight) {
       // juste "0"). À la demande de Christine du 18/09/2026 : elle ne
       // parvenait pas à saisir un demi-kilo en poids libre.
       w[role] = parseFloat(String(input.value).replace(",", ".")) || 0;
+      const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
       await saveRound(ex, index, { weight: w });
       updateTotal(w);
+      if (prevBest > 0 && weightTotalOf(w) > prevBest) showRecordBanner(wb);
       await refreshCompactRoundsFor(ex.id);
     });
   });
@@ -909,11 +1086,16 @@ async function refreshCompactRoundsFor(exerciseSessionId) {
 function buildRoundCompact(session, ex, index) {
   const row = document.createElement("div");
   row.className = "round-compact";
+  // Sert à retrouver cette rangée après un refreshCompactRoundsFor() (voir
+  // plus bas) - sans cet attribut, impossible de redonner la classe "show"
+  // du bandeau record à la BONNE rangée une fois le tour reconstruit.
+  row.dataset.roundIndex = index;
   const top = document.createElement("div");
   top.className = "rc-top";
   const label = document.createElement("span");
   label.className = "rc-label";
-  label.textContent = `Tour ${index + 1}`;
+  label.textContent = `${index + 1}`;
+  label.setAttribute("aria-label", `Tour ${index + 1}`);
   top.appendChild(label);
 
   if (!isWeightlessType(ex.type)) {
@@ -938,15 +1120,41 @@ function buildRoundCompact(session, ex, index) {
       } else {
         w2 = { perHand: val };
       }
+      // Record personnel en direct (demande de Christine, benchmark
+      // concurrents du 16/12/2026) - même logique que dans wireWeightBlock
+      // ci-dessus, pour les tours 2+ saisis via ce chip. Ce tour est exclu
+      // de la comparaison (voir bestKnownWeightForLibraryExercise).
+      const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
       await saveRound(ex, index, { weight: w2 });
-      chip.textContent = weightLabel(ex.type, w2) + " ✎";
+      // `val` est le poids TOTAL saisi pour la barre (bar + 2×added), mais
+      // le poids PAR MAIN pour les haltères (voir le prompt ci-dessus et
+      // w2 = { perHand: val }) - il faut le doubler pour comparer au record,
+      // qui est toujours une charge totale (voir bestKnownWeightForLibraryExercise
+      // et weightTotalOf dans wireWeightBlock).
+      const newTotal = ex.type === "barre" ? val : val * 2;
       // Les tours APRES celui-ci peuvent hériter de ce nouveau poids s'ils
       // ne sont pas eux-mêmes renseignés - il faut les reconstruire aussi.
+      // ATTENTION : ce refresh remplace cette rangée (et son bandeau record)
+      // par une toute neuve - le bandeau doit donc être affiché APRES, sur
+      // la rangée fraîchement reconstruite, sinon refreshCompactRoundsFor()
+      // efface la classe "show" qu'on vient tout juste d'ajouter (bug
+      // corrigé le 16/12/2026 : le bandeau ne s'affichait jamais sur les
+      // tours 2+ a cause de cet ordre).
       await refreshCompactRoundsFor(ex.id);
+      if (prevBest > 0 && newTotal > prevBest) {
+        const refreshedRow = document.querySelector(
+          `.acc-item[data-exercise-session-id="${ex.id}"] .round-compact[data-round-index="${index}"]`
+        );
+        if (refreshedRow) showRecordBanner(refreshedRow);
+      }
     });
     top.appendChild(chip);
   }
   row.appendChild(top);
+  const recordBanner = document.createElement("div");
+  recordBanner.className = "record-banner";
+  recordBanner.textContent = "🏆 Nouveau record personnel sur cet exercice !";
+  row.appendChild(recordBanner);
   row.appendChild(buildFeelRow(ex, index, true));
   return row;
 }
@@ -2880,6 +3088,7 @@ async function init() {
   await migrateFavoritesForAlreadyUsedExercises();
   await migrateUsageCountsFromRealData();
   await migrateFillRoundHoles();
+  wireRestTimerBar();
   seedPublicLibraryIfNeeded()
     .then(() => migrateLibraryMaterialTypes())
     .then(() => migrateFrenchizeExerciseNames())
