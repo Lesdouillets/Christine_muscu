@@ -290,6 +290,9 @@ button{font-family:inherit;}
 .round-block-label{font-size:.62rem;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em;}
 .round-block-num{display:block;background:none;border:none;padding:0;font-family:'IBM Plex Mono';font-size:1.5rem;font-weight:800;color:var(--ink);cursor:pointer;text-align:left;font-variant-numeric:tabular-nums;}
 .round-block:last-of-type .round-block-num{color:var(--accent);}
+/* Édition en place du gros chiffre (reps/kg) - pas de popup (demande de
+   Christine du 16/12/2026) : le bouton se change en champ de saisie au clic. */
+.round-block-num-input{display:block;width:100%;box-sizing:border-box;background:var(--surface);border:1.5px solid var(--accent);border-radius:8px;padding:1px 4px;font-family:'IBM Plex Mono';font-size:1.5rem;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;}
 .round-block-steppers{display:flex;gap:5px;margin-top:5px;}
 .round-block-steppers button{width:26px;height:26px;border-radius:8px;border:none;background:var(--surface);color:var(--muted);font-size:.95rem;font-weight:800;cursor:pointer;}
 .round-block:last-of-type .round-block-steppers button{color:var(--accent);}

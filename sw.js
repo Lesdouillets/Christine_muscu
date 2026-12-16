@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v58";
+const CACHE_NAME = "carnet-muscu-v59";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -252,6 +252,12 @@ const CACHE_NAME = "carnet-muscu-v58";
 // reste visible juste en dessous (nécessaire au calculateur de plaques).
 // L'accordéon par exercice est conservé tel quel (pas de carrousel
 // d'onglets), comme demandé explicitement par Christine.
+// (v59 : demande de Christine "il ne faut pas qu'une popup s'affiche mais
+// changer direct" - les gros chiffres REPS et KG de la carte active
+// s'éditent maintenant en place (le bouton devient un champ de saisie au
+// clic, validé par Entrée/clic ailleurs, Échap annule), sans popup
+// navigateur. Les tours compacts gardent pour l'instant une saisie par
+// popup, plus secondaire.)
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -945,13 +945,16 @@ async function saveRound(ex, index, patch) {
 // gros chiffre tapable de la carte active ET par le chip du tour compact -
 // mutualisé pour ne pas dupliquer la conversion barre/haltères). Retourne
 // null si l'utilisateur annule ou saisit une valeur invalide.
-async function promptEditRoundWeight(ex, index) {
-  const current = roundWeight(ex, index) || lastKnownWeight(ex, index);
-  const promptVal = prompt("Nouveau poids total (kg) pour ce tour :", current ? (ex.type === "barre" ? current.bar + current.added * 2 : current.perHand) : "");
-  if (promptVal === null) return null;
+// Enregistre une valeur de poids total saisie (en kg) pour ce tour, qu'elle
+// vienne d'une saisie en place (gros chiffre, pas de popup - demande de
+// Christine du 16/12/2026 : "il ne faut pas qu'une popup s'affiche mais
+// changer direct") ou d'un prompt() (tours compacts, voir buildRoundCompact).
+// Retourne null si la valeur saisie n'est pas un nombre.
+async function commitRoundWeightValue(ex, index, rawVal) {
   // Même correction de virgule française que le champ "libre" du bloc poids.
-  const val = parseFloat(String(promptVal).replace(",", "."));
+  const val = parseFloat(String(rawVal).replace(",", "."));
   if (isNaN(val)) return null;
+  const current = roundWeight(ex, index) || lastKnownWeight(ex, index);
   const bar = current ? current.bar : 15;
   const w2 = ex.type === "barre" ? { bar, added: Math.max(0, (val - bar) / 2) } : { perHand: val };
   const prevBest = await bestKnownWeightForLibraryExercise(ex.libraryExerciseId, ex.type, ex.id, index);
@@ -961,6 +964,45 @@ async function promptEditRoundWeight(ex, index) {
   // totale (voir bestKnownWeightForLibraryExercise).
   const newTotal = ex.type === "barre" ? val : val * 2;
   return { w2, prevBest, newTotal };
+}
+
+async function promptEditRoundWeight(ex, index) {
+  const current = roundWeight(ex, index) || lastKnownWeight(ex, index);
+  const promptVal = prompt("Nouveau poids total (kg) pour ce tour :", current ? (ex.type === "barre" ? current.bar + current.added * 2 : current.perHand) : "");
+  if (promptVal === null) return null;
+  return commitRoundWeightValue(ex, index, promptVal);
+}
+
+// Édition "en place" d'un gros chiffre de la carte active (reps ou poids) :
+// le bouton affichant la valeur se change en champ de saisie au clic, sans
+// popup (demande de Christine du 16/12/2026). Validé par Entrée ou en
+// cliquant ailleurs (blur) ; Échap annule. `commit(value)` doit enregistrer
+// la saisie puis rafraîchir la chronologie lui-même (refreshRoundsTimelineFor) ;
+// pour annuler on rafraîchit sans rien enregistrer, ce qui restaure
+// l'affichage précédent.
+function wireInlineNumberEdit(numBtn, ex, currentValueText, commit) {
+  numBtn.addEventListener("click", () => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.className = "round-block-num-input";
+    input.value = currentValueText;
+    numBtn.replaceWith(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = async (shouldCommit) => {
+      if (done) return;
+      done = true;
+      if (shouldCommit) await commit(input.value);
+      else await refreshRoundsTimelineFor(ex.id);
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+      if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener("blur", () => finish(true));
+  });
 }
 
 // Pas de la carte active (+/- sur le gros chiffre poids) : par incréments de
@@ -1020,11 +1062,9 @@ function buildRoundActive(session, ex, index) {
       <button type="button" data-step="1" aria-label="Plus une répétition">+</button>
     </div>
   `;
-  repsBlock.querySelector(".reps-num").addEventListener("click", async () => {
-    const val = prompt("Nombre de répétitions pour ce tour :", String(roundReps(ex, index)));
-    if (val === null) return;
-    const n = parseInt(val, 10);
-    if (isNaN(n) || n < 1) return;
+  wireInlineNumberEdit(repsBlock.querySelector(".reps-num"), ex, String(roundReps(ex, index)), async (rawVal) => {
+    const n = parseInt(rawVal, 10);
+    if (isNaN(n) || n < 1) { await refreshRoundsTimelineFor(ex.id); return; }
     await saveRound(ex, index, { reps: n });
     await refreshRoundsTimelineFor(ex.id);
   });
@@ -1058,9 +1098,9 @@ function buildRoundActive(session, ex, index) {
         <button type="button" data-delta="${ex.type === "barre" ? 10 : 5}" aria-label="Plus de poids">+</button>
       </div>
     `;
-    weightBlock.querySelector(".weight-num").addEventListener("click", async () => {
-      const result = await promptEditRoundWeight(ex, index);
-      if (!result) return;
+    wireInlineNumberEdit(weightBlock.querySelector(".weight-num"), ex, String(totalOf(w0)), async (rawVal) => {
+      const result = await commitRoundWeightValue(ex, index, rawVal);
+      if (!result) { await refreshRoundsTimelineFor(ex.id); return; }
       await refreshRoundsTimelineFor(ex.id, { showRecordAtIndex: result.prevBest > 0 && result.newTotal > result.prevBest ? index : undefined });
     });
     weightBlock.querySelectorAll(".round-block-steppers button").forEach((btn) => {
