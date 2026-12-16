@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v60";
+const CACHE_NAME = "carnet-muscu-v61";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -268,6 +268,7 @@ const CACHE_NAME = "carnet-muscu-v60";
 //    le cas limite ou TOUS les tours sont valides (le dernier reste affiche
 //    en carte active) permet aussi de revenir en arriere directement via le
 //    bouton rond, qui devient une flèche de retour.
+// (v61 : demande de Christine "tu peux changer l'icone de l'app" - icones et couleurs de manifest.json (theme_color, background_color) repassees au bleu de la nouvelle charte, meme dessin (halteres) qu'avant, juste recolore - l'icone etait restee orange malgre le changement d'accent des ecrans)
 const APP_SHELL = [
   "./",
   "./index.html",
