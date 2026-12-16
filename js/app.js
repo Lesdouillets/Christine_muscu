@@ -413,7 +413,18 @@ async function renderJournal(filterText) {
     // Demande de Christine (16/12/2026, suite aux maquettes) : on voit les
     // exercices d'une séance directement depuis l'accueil, sans avoir à
     // l'ouvrir - l'historique des séances faites reste affiché comme avant.
-    const exerciseNamesLine = exs.map((e) => e.name).join(" · ");
+    //
+    // Revue le 16/12/2026 ("ça fait fourre tout avec le nom des exos comme
+    // ça") : la ligne de noms séparés par "·" faisait un pavé de texte qui
+    // retombait sur 2 lignes de façon désordonnée. Remplacé par des petites
+    // pastilles (une par exercice, tronquée si le nom est trop long), limitées
+    // aux 3 premières + un badge "+N" pour le reste, pour garder une liste
+    // nette plutôt qu'un mur de texte.
+    const MAX_SHOWN_EXERCISES = 3;
+    const shownNames = exs.slice(0, MAX_SHOWN_EXERCISES).map((e) => e.name);
+    const extraCount = exs.length - shownNames.length;
+    const exerciseChipsHtml = shownNames.map((n) => `<span class="chip session-exo-chip">${escapeHtml(n)}</span>`).join("")
+      + (extraCount > 0 ? `<span class="chip session-exo-chip session-exo-more">+${extraCount}</span>` : "");
     card.innerHTML = `
       <button class="session-card-main">
         <div class="session-top">
@@ -421,7 +432,7 @@ async function renderJournal(filterText) {
           <span class="session-meta">${exs.length} exercice${exs.length > 1 ? "s" : ""}</span>
         </div>
         <div class="session-title">${escapeHtml(s.title)}</div>
-        ${exerciseNamesLine ? `<div class="session-exercises">${escapeHtml(exerciseNamesLine)}</div>` : ""}
+        ${exs.length ? `<div class="session-exercises">${exerciseChipsHtml}</div>` : ""}
       </button>
       <button class="session-delete" title="Supprimer cette séance" aria-label="Supprimer cette séance">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/></svg>
@@ -1020,9 +1031,10 @@ function wireInlineNumberEdit(numBtn, ex, currentValueText, commit) {
 }
 
 // Pas de la carte active (+/- sur le gros chiffre poids) : par incréments de
-// 10 kg au total pour la barre (= 5 kg ajoutés par côté, même granularité
-// que les boutons segmentés), 5 kg pour les haltères (même pas que leurs
-// boutons segmentés).
+// 1 kg au total, quel que soit le type (barre ou haltères), à la demande de
+// Christine du 16/12/2026 ("quand j'augmente les poids faut faire de 1 en
+// 1") - avant, le pas suivait la granularité des boutons segmentés (10 kg
+// barre / 5 kg haltères), jugée trop grossière pour ce stepper-ci.
 async function stepRoundWeight(ex, index, deltaTotal) {
   const current = roundWeight(ex, index) || (ex.type === "barre" ? { bar: 15, added: 5 } : { perHand: 5 });
   const w2 = ex.type === "barre"
@@ -1108,8 +1120,8 @@ function buildRoundActive(session, ex, index) {
       <div class="round-block-label">kg</div>
       <button type="button" class="round-block-num weight-num">${totalOf(w0)}</button>
       <div class="round-block-steppers">
-        <button type="button" data-delta="${ex.type === "barre" ? -10 : -5}" aria-label="Moins de poids">&minus;</button>
-        <button type="button" data-delta="${ex.type === "barre" ? 10 : 5}" aria-label="Plus de poids">+</button>
+        <button type="button" data-delta="-1" aria-label="Moins de poids">&minus;</button>
+        <button type="button" data-delta="1" aria-label="Plus de poids">+</button>
       </div>
     `;
     wireInlineNumberEdit(weightBlock.querySelector(".weight-num"), ex, String(totalOf(w0)), async (rawVal) => {
@@ -3206,6 +3218,40 @@ async function diagnoseFavorites() {
   console.log("[diagnostic favoris]", { total: all.length, favCount: favs.length, dupes, favs });
 }
 
+// Diagnostic de la taille de la sauvegarde cloud (16/12/2026) : Christine a
+// eu l'erreur "sauvegarde trop volumineuse" en cliquant sur « Forcer l'envoi
+// maintenant » (voir pushBackupToCloud dans js/sync.js), mais sans le nom de
+// l'exercice fautif dans le message ("En cause probable : ..."). Ce message
+// ne nomme un coupable QUE quand il s'agit d'un gif "fichier" (base64) sur un
+// exercice de bibliothèque - si le dépassement vient d'ailleurs (une note trop
+// longue, beaucoup de séances accumulées, un gif attaché autrement...), rien
+// ne s'affiche, ce qui est exactement le cas qu'elle a rencontré. Ce
+// diagnostic liste, triées du plus lourd au plus léger, les séances ET les
+// exercices de bibliothèque qui pèsent le plus dans la sauvegarde envoyée au
+// cloud (la même que pushBackupToCloud construit), pour trouver le vrai
+// responsable sans avoir à deviner.
+async function diagnoseSyncPayloadSize() {
+  const payload = await buildCloudSyncPayload();
+  const sizeOfKo = (obj) => Math.round(new Blob([JSON.stringify(obj)]).size / 1024);
+  const totalKo = sizeOfKo(payload);
+  const sessionRows = (payload.sessions || [])
+    .map((s) => ({ label: `${formatDateFr(s.date)} - ${s.title || "(sans titre)"}`, ko: sizeOfKo(s) }))
+    .sort((a, b) => b.ko - a.ko)
+    .slice(0, 5);
+  const libraryRows = (payload.library || [])
+    .map((ex) => ({
+      label: ex.name + (ex.gif && ex.gif.kind === "file" ? " (gif en fichier)" : ""),
+      ko: sizeOfKo(ex),
+    }))
+    .sort((a, b) => b.ko - a.ko)
+    .slice(0, 5);
+  let msg = `Taille de la sauvegarde envoyée au cloud : ${totalKo} Ko (limite Firestore : environ 900 Ko).\n\n`;
+  msg += "Séances les plus lourdes :\n" + (sessionRows.map((r) => `- ${r.label} : ${r.ko} Ko`).join("\n") || "(aucune)");
+  msg += "\n\nExercices de bibliothèque les plus lourds :\n" + (libraryRows.map((r) => `- ${r.label} : ${r.ko} Ko`).join("\n") || "(aucun)");
+  alert(msg);
+  console.log("[diagnostic taille sauvegarde]", { totalKo, sessionRows, libraryRows, payload });
+}
+
 // Migration ponctuelle (une seule fois par appareil) : les exercices déjà
 // utilisés dans une séance AVANT ce correctif (comme "Hip Thrust" chez
 // Christine) n'avaient jamais été marqués favoris automatiquement - ils
@@ -3502,6 +3548,15 @@ async function init() {
   on("close-sync-modal-btn", "click", () => {
     document.getElementById("sync-modal").classList.remove("open");
   });
+  // Modale Paramètres (16/12/2026) : regroupe export/import de sauvegarde et
+  // les diagnostics, retirés de l'accueil pour ne pas l'encombrer.
+  on("open-settings-modal-btn", "click", () => {
+    document.getElementById("settings-modal").classList.add("open");
+  });
+  on("close-settings-modal-btn", "click", () => {
+    document.getElementById("settings-modal").classList.remove("open");
+  });
+  on("diagnose-sync-size-btn", "click", diagnoseSyncPayloadSize);
   // Graphique "séances par mois" (à la demande de Christine, en cliquant sur
   // la tuile correspondante du journal).
   on("stat-month-tile", "click", openSessionsPerMonthChart);

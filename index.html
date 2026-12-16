@@ -20,6 +20,11 @@
     <div class="appbar">
       <h1>Carnet de muscu de Christine</h1>
       <button class="appbar-btn" id="open-sync-modal-btn" title="Synchronisation entre appareils" aria-label="Synchronisation entre appareils">⇅</button>
+      <!-- Icône paramètres (demande de Christine du 16/12/2026) : regroupe les
+           outils secondaires qui encombraient l'accueil (export/import de
+           sauvegarde, diagnostics) plutôt que de les y laisser affichés en
+           permanence. -->
+      <button class="appbar-btn" id="open-settings-modal-btn" title="Paramètres" aria-label="Paramètres">⚙</button>
     </div>
     <div class="stat-row">
       <button type="button" class="stat-tile stat-tile-clickable" id="stat-month-tile"><span class="n" id="stat-month">0</span><span class="l">séances / mois</span></button>
@@ -37,21 +42,12 @@
          plus"). La modale et le code de lecture (js/ai.js) restent en place
          mais ne sont plus accessibles depuis cet écran. -->
     <div class="list" id="session-list"></div>
-    <div class="export-row">
-      <button class="export-link" id="export-btn">⭳ exporter une sauvegarde</button>
-      <button class="export-link" id="import-btn">⭴ importer une sauvegarde</button>
-      <input type="file" id="import-file-input" accept="application/json" hidden>
-    </div>
-    <!-- Outil de diagnostic temporaire (13/09/2026) : Christine a remarqué
-         des favoris manquants/qui reviennent après suppression, sans pouvoir
-         ouvrir la console de son téléphone pour regarder elle-même. Ce
-         bouton affiche directement à l'écran ce qu'il y a vraiment dans sa
-         bibliothèque (nombre de favoris, doublons de noms) - voir
-         diagnoseFavorites dans js/app.js. À retirer une fois le problème
-         élucidé. -->
-    <div class="export-row">
-      <button class="export-link" id="diagnose-fav-btn">🔍 diagnostiquer les favoris</button>
-    </div>
+    <!-- Export/import de sauvegarde et diagnostics : retirés de l'accueil à la
+         demande de Christine du 16/12/2026 ("cache aussi exporter/importer
+         une sauvegarde et diagnostique les favoris") - déplacés dans la
+         modale "Paramètres" (voir plus bas dans ce fichier), ouverte depuis
+         la nouvelle icône ⚙ de l'appbar. -->
+    <input type="file" id="import-file-input" accept="application/json" hidden>
 
     <div class="bottomnav">
       <button class="navitem" data-nav="journal">
@@ -395,6 +391,22 @@
       <button class="ghost-btn exo-action-danger" id="sync-forget-btn">Oublier ce code sur cet appareil</button>
     </div>
     <button class="ghost-btn" id="close-sync-modal-btn">Fermer</button>
+  </div>
+</div>
+
+<!-- ===== Modale Paramètres (16/12/2026) : regroupe les sauvegardes et outils
+     de diagnostic, retirés de l'accueil pour ne pas l'encombrer - voir
+     open-settings-modal-btn dans js/app.js. ===== -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal">
+    <h3>Paramètres</h3>
+    <p class="sync-hint">Sauvegarde locale (fichier), à part de la synchronisation entre appareils ci-dessus.</p>
+    <button class="ghost-btn" id="export-btn">⭳ exporter une sauvegarde</button>
+    <button class="ghost-btn" id="import-btn">⭴ importer une sauvegarde</button>
+    <p class="sync-hint">Diagnostics</p>
+    <button class="ghost-btn" id="diagnose-sync-size-btn">🔍 diagnostiquer la taille de la sauvegarde cloud</button>
+    <button class="ghost-btn" id="diagnose-fav-btn">🔍 diagnostiquer les favoris</button>
+    <button class="ghost-btn" id="close-settings-modal-btn">Fermer</button>
   </div>
 </div>
 

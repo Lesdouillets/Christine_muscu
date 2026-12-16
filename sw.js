@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v62";
+const CACHE_NAME = "carnet-muscu-v63";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -278,6 +278,19 @@ const CACHE_NAME = "carnet-muscu-v62";
 // 3) le balayage retour (swipe gauche) revient maintenant a l'ecran
 //    precedent au lieu de toujours revenir a l'accueil, tout en gardant la
 //    protection qui empeche ce geste de fermer directement l'appli.)
+// (v63 : quatre demandes de Christine du 16/12/2026 -
+// 1) le pas +/- du gros chiffre poids (carte active) est desormais de 1 kg
+//    au total, quel que soit le type (avant : 10 kg barre / 5 kg halteres) ;
+// 2) la liste de l'accueil montre les exercices d'une seance sous forme de
+//    petites pastilles (3 max + "+N"), plutot qu'une ligne de texte en vrac
+//    qui retombait en desordre sur 2 lignes ;
+// 3) nouvelle icone Parametres (pastille engrenage a cote de la synchro) qui
+//    regroupe l'export/import de sauvegarde et les diagnostics, retires de
+//    l'accueil pour ne plus l'encombrer ;
+// 4) nouveau diagnostic "taille de la sauvegarde cloud" : l'ancien message
+//    d'erreur ne nommait un coupable que pour un gif-fichier sur un exercice
+//    de bibliotheque - ce diagnostic liste en plus les seances les plus
+//    lourdes, pour trouver la vraie cause quand ce n'est pas un gif.)
 const APP_SHELL = [
   "./",
   "./index.html",
