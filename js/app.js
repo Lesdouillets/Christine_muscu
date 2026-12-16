@@ -3252,6 +3252,70 @@ async function diagnoseSyncPayloadSize() {
   console.log("[diagnostic taille sauvegarde]", { totalKo, sessionRows, libraryRows, payload });
 }
 
+// Fusionne les doublons de bibliothèque (même nom) - à la demande de
+// Christine du 16/12/2026 : "j'ai 2 kettlebell alternating renegade row, tu
+// peux garder celui avec le gif/image moins lourd et remplacer qui était
+// lourd dans les séances qui l'utilisaient". Généralisé à tous les doublons
+// de nom plutôt que câblé sur un seul exercice, pour servir aussi la
+// prochaine fois (diagnoseFavorites en a déjà signalé d'autres par le passé,
+// ex. "Back squat").
+//
+// Pour chaque groupe de doublons : garde la fiche la plus légère (taille
+// JSON, gif/image inclus), reporte vers elle l'historique des séances qui
+// utilisaient les autres (Db.getExerciseSessionsByLibraryId +
+// updateExerciseSession), cumule leur nombre d'utilisations et leur statut
+// favori sur la fiche gardée, puis supprime les autres (Db.deleteLibraryExercise,
+// qui pose une tombe pour que la synchro ne les ramène pas - voir ce
+// commentaire plus haut dans js/db.js). Une confirmation par groupe, avec le
+// détail des tailles, avant toute suppression.
+async function mergeLibraryDuplicates() {
+  const all = await Db.getAllLibraryExercises();
+  const byName = new Map();
+  for (const ex of all) {
+    const key = ex.name.trim().toLowerCase();
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(ex);
+  }
+  const groups = [...byName.values()].filter((g) => g.length > 1);
+  if (groups.length === 0) {
+    alert("Aucun doublon de nom trouvé dans la bibliothèque.");
+    return;
+  }
+  const sizeOfKo = (ex) => Math.round(new Blob([JSON.stringify(ex)]).size / 1024);
+  let anyMerged = false;
+  for (const group of groups) {
+    const withSize = group.map((ex) => ({ ex, ko: sizeOfKo(ex) })).sort((a, b) => a.ko - b.ko);
+    const keeper = withSize[0].ex;
+    const losers = withSize.slice(1);
+    const detail = withSize.map((w) => `${w.ko} Ko${w.ex === keeper ? " (gardée)" : ""}`).join(", ");
+    const ok = confirm(
+      `« ${keeper.name} » a ${group.length} fiches dans la bibliothèque : ${detail}.\n\n` +
+        `Garder la plus légère, reporter vers elle l'historique des séances des autres, puis supprimer les autres ?`
+    );
+    if (!ok) continue;
+    let movedSessions = 0;
+    for (const { ex: loser } of losers) {
+      const exs = await Db.getExerciseSessionsByLibraryId(loser.id);
+      for (const es of exs) {
+        await Db.updateExerciseSession({ ...es, libraryExerciseId: keeper.id });
+        movedSessions++;
+      }
+      keeper.favorite = keeper.favorite || loser.favorite;
+      keeper.usageCount = (keeper.usageCount || 0) + (loser.usageCount || 0);
+      await Db.deleteLibraryExercise(loser.id);
+    }
+    await Db.updateLibraryExercise(keeper);
+    anyMerged = true;
+    alert(`« ${keeper.name} » : ${losers.length} doublon(s) supprimé(s), ${movedSessions} séance(s) reportée(s) vers la fiche gardée (${withSize[0].ko} Ko).`);
+  }
+  if (anyMerged) {
+    await renderJournal(document.getElementById("journal-search").value);
+    if (document.getElementById("view-library").classList.contains("active")) {
+      await renderLibrary(document.getElementById("library-search").value);
+    }
+  }
+}
+
 // Migration ponctuelle (une seule fois par appareil) : les exercices déjà
 // utilisés dans une séance AVANT ce correctif (comme "Hip Thrust" chez
 // Christine) n'avaient jamais été marqués favoris automatiquement - ils
@@ -3550,6 +3614,7 @@ async function init() {
     document.getElementById("settings-modal").classList.remove("open");
   });
   on("diagnose-sync-size-btn", "click", diagnoseSyncPayloadSize);
+  on("merge-duplicates-btn", "click", mergeLibraryDuplicates);
   // Graphique "séances par mois" (à la demande de Christine, en cliquant sur
   // la tuile correspondante du journal).
   on("stat-month-tile", "click", openSessionsPerMonthChart);

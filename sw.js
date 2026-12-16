@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v64";
+const CACHE_NAME = "carnet-muscu-v65";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -301,6 +301,13 @@ const CACHE_NAME = "carnet-muscu-v64";
 //    regarde maintenant aussi les seances les plus lourdes, pas seulement
 //    les gifs-fichiers, pour nommer la vraie cause au lieu d'afficher
 //    "En cause probable :" suivi de rien.)
+// (v65 : demande de Christine du 16/12/2026 - "j'ai 2 kettlebell alternating
+// renegade row, tu peux garder celui avec le gif/image moins lourd et
+// remplacer qui etait lourds dans les seances qui l'utilisaient". Nouvel
+// outil dans Parametres > Diagnostics : "fusionner les doublons de
+// bibliotheque" - detecte tous les doublons de nom, garde la fiche la plus
+// legere, reporte vers elle l'historique des seances des autres (favoris et
+// nombre d'utilisations cumules), puis supprime les autres.)
 const APP_SHELL = [
   "./",
   "./index.html",
