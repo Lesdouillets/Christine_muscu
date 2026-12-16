@@ -868,6 +868,16 @@ function roundWeight(ex, i) {
 function roundFeeling(ex, i) {
   return (ex.rounds && ex.rounds[i] && ex.rounds[i].feeling) || null;
 }
+// Répétitions propres à CE tour (demande de Christine, maquette "vue focus"
+// du 16/12/2026 : pouvoir éditer les reps tour par tour, pas seulement une
+// cible unique pour tout l'exercice). Tant que le tour n'a pas sa propre
+// valeur enregistrée, on affiche/édite la cible de l'exercice comme valeur
+// de départ - champ additif, `ex.targetReps` continue d'exister et reste la
+// valeur utilisée ailleurs (graphique de progrès, en-tête replié).
+function roundReps(ex, i) {
+  const r = ex.rounds && ex.rounds[i];
+  return (r && typeof r.reps === "number") ? r.reps : ex.targetReps;
+}
 
 // Si un tour n'a pas de poids saisi, on considère que c'est le même que le
 // dernier tour renseigné avant lui (à la demande de Christine) - pas
@@ -932,6 +942,29 @@ function buildRoundFull(session, ex, index) {
   label.className = "round-label";
   label.textContent = "Tour 1";
   row.appendChild(label);
+
+  // Répétitions de ce tour, éditables directement ici (voir roundReps
+  // ci-dessus) - même habillage que le stepper "répétitions par tour" déjà
+  // utilisé au niveau de l'exercice, pour rester cohérent visuellement.
+  const roundReaps = document.createElement("div");
+  roundReaps.className = "reps-stepper round-reps-stepper";
+  roundReaps.innerHTML = `
+    <span class="field-label">Répétitions de ce tour</span>
+    <div class="stepper-ctrl">
+      <button data-step="-1" aria-label="Moins de répétitions">–</button>
+      <span class="num">${roundReps(ex, index)}</span>
+      <button data-step="1" aria-label="Plus de répétitions">+</button>
+    </div>
+  `;
+  roundReaps.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const next = Math.max(1, roundReps(ex, index) + parseInt(btn.dataset.step, 10));
+      await saveRound(ex, index, { reps: next });
+      roundReaps.querySelector(".num").textContent = next;
+      await refreshCompactRoundsFor(ex.id);
+    });
+  });
+  row.appendChild(roundReaps);
 
   if (isWeightlessType(ex.type)) {
     const note = document.createElement("div");
@@ -1097,6 +1130,21 @@ function buildRoundCompact(session, ex, index) {
   label.textContent = `${index + 1}`;
   label.setAttribute("aria-label", `Tour ${index + 1}`);
   top.appendChild(label);
+
+  // Reps de ce tour, éditables en tapant dessus (même mécanique que le chip
+  // poids juste en dessous) - demande de Christine du 16/12/2026.
+  const repsChip = document.createElement("button");
+  repsChip.className = "rc-reps";
+  repsChip.textContent = `${roundReps(ex, index)} reps ✎`;
+  repsChip.addEventListener("click", async () => {
+    const promptVal = prompt("Nombre de répétitions pour ce tour :", String(roundReps(ex, index)));
+    if (promptVal === null) return;
+    const val = parseInt(promptVal, 10);
+    if (isNaN(val) || val < 1) return;
+    await saveRound(ex, index, { reps: val });
+    await refreshCompactRoundsFor(ex.id);
+  });
+  top.appendChild(repsChip);
 
   if (!isWeightlessType(ex.type)) {
     const chip = document.createElement("button");
@@ -2158,8 +2206,13 @@ async function buildProgressSeries(libId) {
     // Poids du DERNIER tour renseigné de la séance (pas le plus lourd des
     // tours) - à la demande de Christine du 14/09/2026 : si elle a fait
     // plusieurs tours à des poids différents, c'est la charge du dernier
-    // tour qui doit apparaître dans le graphique de progression.
+    // tour qui doit apparaître comme valeur du graphique de progression.
+    // On garde quand même la liste de TOUS les poids de la séance
+    // (allWeights, demande du 16/12/2026 : "si j'ai fait plusieurs poids
+    // pendant une séance il faut le montrer") pour l'afficher à côté, sans
+    // changer la valeur qui trace la ligne du graphique.
     let last = null;
+    const allWeights = [];
     for (const round of ex.rounds || []) {
       // Voir le commentaire équivalent dans computeRecordWeightLabel : un
       // tour rempli hors ordre laisse des "trous" (undefined) dans le
@@ -2169,8 +2222,9 @@ async function buildProgressSeries(libId) {
         ? round.weight.bar + round.weight.added * 2
         : round.weight.perHand * 2;
       last = total;
+      allWeights.push(total);
     }
-    if (last !== null) points.push({ date, value: last, unit: "kg" });
+    if (last !== null) points.push({ date, value: last, unit: "kg", allWeights });
   }
   points.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return points;
@@ -2178,6 +2232,16 @@ async function buildProgressSeries(libId) {
 
 function formatProgressValue(value, unit) {
   return unit === "kg" ? `${Math.round(value * 10) / 10} kg` : `${value} reps`;
+}
+
+// Liste des différents poids utilisés pendant une même séance (demande de
+// Christine du 16/12/2026), ex. "60 kg → 65 kg → 70 kg" - retourne null s'il
+// n'y en a qu'un seul (rien de plus à montrer que la valeur déjà affichée).
+function formatWeightsOfDay(allWeights) {
+  if (!allWeights || allWeights.length < 2) return null;
+  const distinct = allWeights.filter((w, i) => i === 0 || w !== allWeights[i - 1]);
+  if (distinct.length < 2) return null;
+  return distinct.map((w) => `${Math.round(w * 10) / 10} kg`).join(" → ");
 }
 
 async function renderProgressDetail() {
@@ -2215,10 +2279,16 @@ async function renderProgressDetail() {
 function buildProgressTable(points, unit) {
   const table = document.createElement("table");
   table.className = "progress-table";
-  const rows = points.slice().reverse().map(
-    (p) => `<tr><td>${formatDateFr(p.date)}</td><td>${formatProgressValue(p.value, unit)}</td></tr>`
-  ).join("");
-  table.innerHTML = `<thead><tr><th>Date</th><th>${unit === "kg" ? "Charge" : "Répétitions"}</th></tr></thead><tbody>${rows}</tbody>`;
+  // Colonne "poids du jour" uniquement pour la charge (kg), et seulement si
+  // au moins une séance a eu plusieurs poids différents - sinon elle
+  // n'ajouterait rien que la colonne "Charge" ne montre déjà.
+  const anyMultiple = unit === "kg" && points.some((p) => formatWeightsOfDay(p.allWeights));
+  const rows = points.slice().reverse().map((p) => {
+    const extra = anyMultiple ? `<td>${formatWeightsOfDay(p.allWeights) || "-"}</td>` : "";
+    return `<tr><td>${formatDateFr(p.date)}</td><td>${formatProgressValue(p.value, unit)}</td>${extra}</tr>`;
+  }).join("");
+  const extraHead = anyMultiple ? `<th>Poids du jour</th>` : "";
+  table.innerHTML = `<thead><tr><th>Date</th><th>${unit === "kg" ? "Charge" : "Répétitions"}</th>${extraHead}</tr></thead><tbody>${rows}</tbody>`;
   return table;
 }
 
@@ -2278,7 +2348,10 @@ function buildProgressChart(points, unit) {
       e.stopPropagation();
       const rect = svgEl.getBoundingClientRect();
       const scaleX = rect.width / W, scaleY = rect.height / H;
-      tooltip.textContent = `${formatDateFr(p.date)} · ${formatProgressValue(p.value, unit)}`;
+      const weightsOfDay = unit === "kg" ? formatWeightsOfDay(p.allWeights) : null;
+      tooltip.textContent = weightsOfDay
+        ? `${formatDateFr(p.date)} · ${weightsOfDay}`
+        : `${formatDateFr(p.date)} · ${formatProgressValue(p.value, unit)}`;
       tooltip.style.left = `${xAt(i) * scaleX}px`;
       tooltip.style.top = `${Math.max(0, yAt(p.value) * scaleY - 8)}px`;
       tooltip.classList.add("show");

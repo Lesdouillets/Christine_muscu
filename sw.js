@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v56";
+const CACHE_NAME = "carnet-muscu-v57";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -232,6 +232,14 @@ const CACHE_NAME = "carnet-muscu-v56";
 // les tours 2+, et des gris de texte plus foncés partout - pas de
 // changement de structure ni de données, uniquement du CSS + un petit
 // réaffichage du total de poids)
+// (v57 : suite demandes Christine du 16/12/2026 - accent bleu partout (plus
+// orange), fond de page teinté bleu-gris avec cartes blanches ombrées sur
+// tous les écrans, répétitions éditables tour par tour sur l'écran séance
+// (stepper + tape-pour-éditer, en plus du poids), et la page Progrès affiche
+// désormais la liste des différents poids utilisés quand plusieurs poids
+// ont été faits pendant une même séance (le graphique continue de tracer le
+// poids du DERNIER tour, décision du 14/09/2026 inchangée - seul l'affichage
+// complémentaire est ajouté)
 const APP_SHELL = [
   "./",
   "./index.html",

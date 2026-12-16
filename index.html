@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Carnet de musculation</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#e8460f">
+<meta name="theme-color" content="#2f6fed">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
@@ -222,6 +222,16 @@
         <button class="primary-btn" id="session-date-edit-save">Enregistrer</button>
         <button class="ghost-btn" id="session-date-edit-cancel">Annuler</button>
       </div>
+    </div>
+    <!-- Minuteur de repos automatique (demande de Christine, benchmark
+         concurrents du 16/12/2026) - démarre à chaque tour validé (poids ou
+         ressenti enregistré), voir startRestTimer() dans app.js. -->
+    <div class="rest-timer-bar" id="rest-timer-bar" hidden>
+      <span class="rest-timer-label">Repos</span>
+      <button type="button" id="rest-timer-minus" aria-label="Quinze secondes de moins">–15s</button>
+      <span class="rest-timer-value" id="rest-timer-value">1:30</span>
+      <button type="button" id="rest-timer-plus" aria-label="Quinze secondes de plus">+15s</button>
+      <button type="button" id="rest-timer-stop" aria-label="Arrêter le minuteur de repos">✕</button>
     </div>
     <div class="session-tours-row">
       <span class="field-label">Nombre de tours</span>

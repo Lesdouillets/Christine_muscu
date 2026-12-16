@@ -1,13 +1,17 @@
 @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap');
 
 :root{
-  --bg:#fdfaf6;--surface:#fffefc;--surface-2:#e9f1f8;--raised:#d9e8f2;
-  --line:#c9dce9;--ink:#182530;--muted:#51606d;
-  --accent:#e8460f;--accent-ink:#ffffff;
-  --accent-tint-06:rgba(232,70,15,.07);--accent-tint-16:rgba(232,70,15,.16);--accent-tint-35:rgba(232,70,15,.35);
+  /* Palette bleue (a la demande de Christine, remplace l'orange d'origine) -
+     fond de page teinte bleu-gris avec cartes blanches ombrees, comme sur les
+     maquettes "vue focus" du 16/12/2026. */
+  --bg:#eef1f7;--surface:#ffffff;--surface-2:#e3e9f2;--raised:#d7e2f0;
+  --line:#c9d5e3;--ink:#182530;--muted:#51606d;
+  --accent:#2f6fed;--accent-ink:#ffffff;
+  --accent-tint-06:rgba(47,111,237,.07);--accent-tint-16:rgba(47,111,237,.16);--accent-tint-35:rgba(47,111,237,.35);
   --good:#3d7a3a;--good-bg:#e2efdf;
   --warn:#c1580f;--warn-bg:#f9e6d4;
   --light:#2c6ba8;--light-bg:#e0ecf6;
+  --card-shadow:0 1px 2px rgba(15,27,45,.05),0 4px 12px rgba(15,27,45,.06);
   --font-display:'Oswald',sans-serif;
 }
 *{box-sizing:border-box;}
@@ -20,7 +24,7 @@ button{font-family:inherit;}
 /* 100vh déborde de l'écran visible sur mobile (barre d'adresse Chrome) -
    on utilise la hauteur de fenêtre "dynamique" quand le téléphone la
    supporte, avec 100vh en repli sur les navigateurs plus anciens. */
-#app{max-width:480px;margin:0 auto;height:100vh;height:100dvh;background:var(--surface);display:flex;flex-direction:column;overflow:hidden;}
+#app{max-width:480px;margin:0 auto;height:100vh;height:100dvh;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;}
 .view{display:none;flex-direction:column;flex:1;min-height:0;overflow-y:auto;}
 .view.active{display:flex;}
 
@@ -35,7 +39,7 @@ button{font-family:inherit;}
 .appbar-btn{margin-left:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer;flex-shrink:0;font-size:1.05rem;line-height:1;}
 
 .stat-row{display:flex;gap:8px;padding:0 16px 8px;}
-.stat-tile{flex:1;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:11px;display:flex;flex-direction:column;gap:2px;}
+.stat-tile{flex:1;background:var(--surface);box-shadow:var(--card-shadow);border-radius:14px;padding:11px;display:flex;flex-direction:column;gap:2px;}
 /* La tuile "séances / mois" est un <button> (ouvre le graphique par mois, à
    la demande de Christine) - on annule les styles par défaut d'un bouton
    pour qu'elle reste identique aux deux autres tuiles (record, total). */
@@ -44,7 +48,7 @@ button{font-family:inherit;}
 .stat-tile .l{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
 
 .tools-row{display:flex;align-items:center;gap:8px;padding:0 16px 8px;}
-.search-field{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:9px 12px;color:var(--muted);font-size:.85rem;}
+.search-field{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface);box-shadow:var(--card-shadow);border-radius:11px;padding:9px 12px;color:var(--muted);font-size:.85rem;}
 .search-field input{border:none;background:none;outline:none;flex:1;font-size:.85rem;color:var(--ink);font-family:inherit;}
 .search-field svg{flex-shrink:0;}
 
@@ -108,11 +112,11 @@ button{font-family:inherit;}
 .filter-group[hidden]{display:none;}
 .filter-group-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:0 16px;}
 .lib-cat-row::-webkit-scrollbar{display:none;}
-.lib-cat-chip{flex-shrink:0;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:.76rem;font-weight:600;line-height:1.3;padding:7px 13px;border-radius:100px;cursor:pointer;white-space:nowrap;}
+.lib-cat-chip{flex-shrink:0;background:var(--surface);box-shadow:var(--card-shadow);color:var(--muted);font-size:.76rem;font-weight:600;line-height:1.3;padding:7px 13px;border-radius:100px;cursor:pointer;white-space:nowrap;}
 .lib-cat-chip.sel{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
 .lib-status{padding:0 16px 6px;font-size:.78rem;color:var(--muted);}
 .lib-grid{padding:0 16px 10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0;}
-.lib-item{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:9px 38px 9px 12px;display:flex;align-items:center;gap:11px;cursor:pointer;text-align:left;position:relative;}
+.lib-item{background:var(--surface);box-shadow:var(--card-shadow);border-radius:14px;padding:9px 38px 9px 12px;display:flex;align-items:center;gap:11px;cursor:pointer;text-align:left;position:relative;}
 .lib-fav-btn{position:absolute;top:8px;right:8px;background:none;border:none;padding:2px;color:var(--line);cursor:pointer;line-height:0;}
 .lib-fav-btn.on{color:#e8a90f;}
 .acc-fav-btn{position:static;}
@@ -137,7 +141,7 @@ button{font-family:inherit;}
    renderAiImportReview dans js/app.js. Une "carte" par exercice détecté,
    avec ce qui a été lu sur la photo, un choix d'exercice de bibliothèque à
    valider, et la possibilité d'exclure la ligne. */
-.ai-import-row{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 16px 10px;display:flex;flex-direction:column;gap:8px;background:var(--surface-2);}
+.ai-import-row{border-radius:14px;padding:12px;margin:0 16px 10px;display:flex;flex-direction:column;gap:8px;background:var(--surface);box-shadow:var(--card-shadow);}
 .ai-import-row-raw{font-size:.78rem;color:var(--muted);}
 .ai-import-row-raw b{color:var(--ink);}
 .ai-import-row-main{display:flex;gap:10px;align-items:flex-start;}
@@ -175,12 +179,12 @@ button{font-family:inherit;}
 /* ---------- Progrès ---------- */
 #progress-list-wrap,#progress-detail-wrap{display:flex;flex-direction:column;flex:1;min-height:0;}
 #progress-list-wrap[hidden],#progress-detail-wrap[hidden]{display:none;}
-.progress-item{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;}
+.progress-item{background:var(--surface);box-shadow:var(--card-shadow);border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;}
 .progress-item:hover{border-color:var(--accent);}
 .progress-item-name{font-weight:600;font-size:.88rem;color:var(--ink);}
 .progress-item-count{font-size:.72rem;color:var(--muted);flex-shrink:0;white-space:nowrap;}
 
-.progress-record{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;}
+.progress-record{background:var(--surface);box-shadow:var(--card-shadow);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;}
 .progress-record .l{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
 .progress-record .n{font-family:var(--font-display);font-weight:600;font-size:1.5rem;color:var(--accent);font-variant-numeric:tabular-nums;}
 
@@ -267,9 +271,10 @@ button{font-family:inherit;}
 .round-label{display:inline-block;align-self:flex-start;font-size:.68rem;font-weight:800;color:var(--accent-ink);background:var(--accent);border-radius:7px;padding:3px 9px;text-transform:uppercase;letter-spacing:.04em;}
 .rounds-compact-wrap{display:flex;flex-direction:column;gap:6px;}
 .round-compact{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;flex-direction:column;gap:6px;}
-.rc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.rc-top{display:flex;align-items:center;gap:8px;}
 .rc-label{flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--accent-tint-16);color:var(--accent);font-size:.72rem;font-weight:800;white-space:nowrap;display:flex;align-items:center;justify-content:center;}
-.rc-weight{font-family:'IBM Plex Mono';font-size:.74rem;font-weight:600;color:var(--ink);background:var(--surface-2);border:1.5px solid var(--line);border-radius:100px;padding:4px 11px;cursor:pointer;white-space:nowrap;}
+.rc-reps{font-family:'IBM Plex Mono';font-size:.74rem;font-weight:600;color:var(--ink);background:none;border:none;padding:0;cursor:pointer;white-space:nowrap;}
+.rc-weight{font-family:'IBM Plex Mono';font-size:.74rem;font-weight:600;color:var(--ink);background:var(--surface-2);border:1.5px solid var(--line);border-radius:100px;padding:4px 11px;cursor:pointer;white-space:nowrap;margin-left:auto;}
 
 .feel-row{display:flex;gap:7px;}
 .feel-btn{flex:1;padding:9px 4px;border-radius:11px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:.72rem;font-weight:600;cursor:pointer;text-align:center;}
@@ -300,7 +305,7 @@ button{font-family:inherit;}
 #exercise-modal{z-index:21;}
 .modal{background:var(--surface);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0));width:100%;max-width:480px;max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
 .modal h3{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.02em;margin:0;font-size:1.15rem;}
-.result-item{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:10px 12px;cursor:pointer;font-size:.86rem;}
+.result-item{background:var(--surface);box-shadow:var(--card-shadow);border-radius:11px;padding:10px 12px;cursor:pointer;font-size:.86rem;}
 .result-item:hover{border-color:var(--accent);}
 .result-item+.result-item{margin-top:6px;}
 .result-item-new{border-style:dashed;color:var(--accent);font-weight:600;}
