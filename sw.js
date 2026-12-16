@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v61";
+const CACHE_NAME = "carnet-muscu-v62";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -269,6 +269,15 @@ const CACHE_NAME = "carnet-muscu-v61";
 //    en carte active) permet aussi de revenir en arriere directement via le
 //    bouton rond, qui devient une flèche de retour.
 // (v61 : demande de Christine "tu peux changer l'icone de l'app" - icones et couleurs de manifest.json (theme_color, background_color) repassees au bleu de la nouvelle charte, meme dessin (halteres) qu'avant, juste recolore - l'icone etait restee orange malgre le changement d'accent des ecrans)
+// (v62 : trois demandes de Christine du 16/12/2026 -
+// 1) police changee pour Inter (plus lisible, sans l'effet condense/
+//    majuscules forcees d'Oswald) + taille de base augmentee ("trop petite") ;
+// 2) le bouton d'import de seance depuis une photo (lue par IA) est retire
+//    de l'accueil ("je ne l'utilise plus") - la fonctionnalite elle-meme
+//    reste en place mais n'est plus accessible depuis cet ecran ;
+// 3) le balayage retour (swipe gauche) revient maintenant a l'ecran
+//    precedent au lieu de toujours revenir a l'accueil, tout en gardant la
+//    protection qui empeche ce geste de fermer directement l'appli.)
 const APP_SHELL = [
   "./",
   "./index.html",

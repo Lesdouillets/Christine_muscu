@@ -14,24 +14,38 @@ function formatDateFr(iso) {
 }
 
 // Empile une entrée d'historique à chaque changement d'écran, pour que le
-// geste de retour du téléphone (balayer du bord gauche vers la droite, sur
-// Android en PWA installée) revienne au menu principal au lieu de fermer
-// l'appli - à la demande de Christine du 14/09/2026 : "quand je glisse
-// l'appli de la gauche vers la droite, ça ne doit pas la fermer mais
-// revenir au menu principal", et depuis n'importe quel écran. Sans historique
-// à "dépiler", ce geste ferme directement l'appli faute de mieux : voir
-// l'écouteur "popstate" plus bas, qui intercepte ce retour et rouvre le
-// journal plutôt que de laisser le geste continuer.
-function goTo(viewName) {
+// geste de retour du téléphone (balayer du bord gauche vers la droite) ne
+// ferme pas directement l'appli faute de mieux (voir l'écouteur "popstate"
+// plus bas).
+//
+// Jusqu'au 16/12/2026 ce geste revenait toujours au menu principal (demande
+// du 14/09/2026 : "ça ne doit pas la fermer mais revenir au menu principal").
+// Christine a ensuite demandé l'inverse : "quand je fais un retour en arrière
+// avec un swipe gauche, je dois revenir à la page précédente et non
+// l'accueil". switchView() (juste l'affichage, sans toucher l'historique) a
+// donc été séparé de goTo() (qui empile en plus une entrée) pour que
+// popstate puisse rejouer l'écran précédent plutôt que de forcer le journal -
+// le repli vers le journal ne sert plus que quand l'historique interne est
+// épuisé (sinon le geste finirait par fermer l'appli).
+function switchView(viewName) {
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   document.getElementById("view-" + viewName).classList.add("active");
   document.querySelectorAll(".navitem").forEach((n) => n.classList.remove("sel"));
   document.querySelectorAll(`.navitem[data-nav="${viewName}"]`).forEach((n) => n.classList.add("sel"));
-  history.pushState({ view: viewName }, "", location.pathname);
   // Le minuteur de repos (voir plus bas) n'a de sens que sur l'écran séance -
   // on l'arrête en le quittant plutôt que de le laisser tourner en silence
   // sur un autre écran.
   if (viewName !== "session") stopRestTimer();
+}
+
+function currentViewName() {
+  const el = document.querySelector(".view.active");
+  return el ? el.id.replace("view-", "") : "journal";
+}
+
+function goTo(viewName) {
+  switchView(viewName);
+  history.pushState({ view: viewName }, "", location.pathname);
 }
 
 // ---------- Minuteur de repos automatique (benchmark concurrents du
@@ -3284,35 +3298,43 @@ async function migrateFillRoundHoles() {
 }
 
 // Le geste de retour (balayage, ou bouton retour Android) déclenche un
-// "popstate" - on ignore quel écran était visé (l'historique interne, voir
-// goTo, n'a pas besoin d'être un vrai fil d'écrans précédents) et on
-// rouvre toujours le journal, à la demande de Christine du 14/09/2026.
-// goTo() repousse aussitôt une nouvelle entrée d'historique, pour qu'un
-// balayage suivant refasse la même chose plutôt que de finir par vraiment
-// fermer l'appli une fois l'historique "épuisé".
+// "popstate".
 //
-// Christine a signalé le 21/09/2026 que "le retour arrière ne fonctionne
-// plus" : en fait le changement d'écran ci-dessus se produisait toujours,
-// mais les fenêtres (fiche d'exercice, ajout, import IA, graphique...)
-// s'ouvrent/se ferment juste avec une classe CSS "open" sur leur
+// Jusqu'au 16/12/2026, on ignorait quel écran était visé et on rouvrait
+// toujours le journal (demande du 14/09/2026 : empêcher le geste de fermer
+// l'appli). Christine a ensuite demandé l'inverse : revenir à l'écran
+// précédent, pas systématiquement à l'accueil. On utilise donc l'état
+// (`e.state.view`) que goTo() a empilé pour chaque écran traversé, et on ne
+// retombe sur le journal que lorsque cet historique interne est épuisé
+// (`e.state` vaut alors `null` : sans ce repli, le geste suivant fermerait
+// directement l'appli).
+//
+// Christine a aussi signalé le 21/09/2026 que "le retour arrière ne
+// fonctionne plus" : les fenêtres (fiche d'exercice, ajout, import IA,
+// graphique...) s'ouvrent/se ferment avec une classe CSS "open" sur leur
 // modal-backdrop, sans passer par goTo() - popstate ne les fermait donc
-// jamais. Un balayage retour pendant qu'une fenêtre est ouverte semblait
-// alors ne rien faire, alors que le journal se rouvrait bien en dessous,
-// invisible sous la fenêtre restée ouverte. On ferme donc d'abord une
-// fenêtre ouverte s'il y en a une (sans changer d'écran), et seulement si
-// aucune n'est ouverte on revient au journal comme avant.
-window.addEventListener("popstate", async () => {
+// jamais, et rouvrir le journal en dessous semblait ne rien faire puisque la
+// fenêtre restait au-dessus. On ferme donc d'abord une fenêtre ouverte s'il y
+// en a une (sans changer d'écran), et on réempile l'écran courant : ouvrir
+// cette fenêtre n'avait pas empilé d'entrée, donc la refermer en a quand même
+// "dépilé" une (celle de l'écran en dessous) qu'il faut restituer pour que le
+// balayage suivant navigue vraiment en arrière au lieu de retomber ici une
+// deuxième fois.
+window.addEventListener("popstate", async (e) => {
   const openModal = document.querySelector(".modal-backdrop.open");
   if (openModal) {
     openModal.classList.remove("open");
     if (openModal.id === "ai-import-modal") aiImportDraft = null;
-    // Réempile une entrée pour que le balayage suivant referme la fenêtre
-    // suivante (ou revienne au journal) au lieu de fermer l'appli.
-    history.pushState({ view: "journal" }, "", location.pathname);
+    history.pushState({ view: currentViewName() }, "", location.pathname);
+    return;
+  }
+  if (e.state && e.state.view) {
+    switchView(e.state.view);
     return;
   }
   await renderJournal();
-  goTo("journal");
+  switchView("journal");
+  history.pushState({ view: "journal" }, "", location.pathname);
 });
 
 async function init() {
@@ -3455,17 +3477,10 @@ async function init() {
     e.target.value = ""; // pour pouvoir réimporter le même fichier plus tard si besoin
     if (file) await importBackup(file);
   });
-  // Import de séance depuis une photo, lue par IA (voir js/ai.js) - toujours
-  // un brouillon à valider avant enregistrement (demande de Christine du
-  // 12/09/2026).
-  on("ai-import-cta", "click", () => {
-    document.getElementById("ai-import-file-input").click();
-  });
-  on("ai-import-file-input", "change", async (e) => {
-    const file = e.target.files[0];
-    e.target.value = ""; // pour pouvoir réimporter la même photo plus tard si besoin
-    if (file) await openAiImportFlow(file);
-  });
+  // Import de séance depuis une photo, lue par IA (voir js/ai.js) - entrée
+  // (bouton + input file sur l'accueil) retirée à la demande de Christine du
+  // 16/12/2026 ("je ne l'utilise plus") ; les écouteurs de la modale restent
+  // câblés mais ne sont plus jamais déclenchés.
   on("close-ai-import-modal-btn", "click", () => {
     document.getElementById("ai-import-modal").classList.remove("open");
     aiImportDraft = null;

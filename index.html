@@ -32,11 +32,10 @@
         <input type="text" id="journal-search" placeholder="rechercher un exercice…">
       </div>
     </div>
-    <button type="button" class="import-cta" id="ai-import-cta" style="cursor:pointer;text-align:left;width:calc(100% - 32px);font:inherit;">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-      <span>Importer une photo de séance (lue automatiquement par IA) - tu valides avant d'enregistrer.</span>
-    </button>
-    <input type="file" id="ai-import-file-input" accept="image/*" hidden>
+    <!-- Import de séance depuis une photo (lue par IA) : bouton d'entrée retiré
+         de l'accueil à la demande de Christine du 16/12/2026 ("je ne l'utilise
+         plus"). La modale et le code de lecture (js/ai.js) restent en place
+         mais ne sont plus accessibles depuis cet écran. -->
     <div class="list" id="session-list"></div>
     <div class="export-row">
       <button class="export-link" id="export-btn">⭳ exporter une sauvegarde</button>

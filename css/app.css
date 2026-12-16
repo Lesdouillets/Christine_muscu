@@ -1,4 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap');
+/* Police changee pour Inter (demande de Christine du 16/12/2026 : "ameliorer
+   la police", trop petite et a changer) - une sans-serif claire et lisible,
+   pour les titres comme pour le texte courant, a la place d'Oswald condensee
+   en majuscules + IBM Plex Sans. IBM Plex Mono est gardee uniquement pour les
+   nombres tabulaires (reps/poids), ou l'alignement chiffre par chiffre reste
+   utile. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
 
 :root{
   /* Palette bleue (a la demande de Christine, remplace l'orange d'origine) -
@@ -12,11 +18,15 @@
   --warn:#c1580f;--warn-bg:#f9e6d4;
   --light:#2c6ba8;--light-bg:#e0ecf6;
   --card-shadow:0 1px 2px rgba(15,27,45,.05),0 4px 12px rgba(15,27,45,.06);
-  --font-display:'Oswald',sans-serif;
+  --font-display:'Inter',sans-serif;
 }
 *{box-sizing:border-box;}
+/* Base agrandie (16/12/2026, "trop petite / difficile a lire") : tout le
+   reste de la feuille est en rem, donc ceci agrandit uniformement l'appli
+   plutot que de retoucher chaque taille une par une. */
+html{font-size:107%;}
 html,body{height:100%;overflow:hidden;}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans',system-ui,sans-serif;}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;}
 button{font-family:inherit;}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;}}
@@ -30,7 +40,7 @@ button{font-family:inherit;}
 
 .statusbar-spacer{height:env(safe-area-inset-top,0);}
 .appbar{padding:14px 18px 10px;display:flex;align-items:center;gap:10px;}
-.appbar h1,.appbar h2{font-family:var(--font-display);font-weight:600;font-size:1.5rem;margin:0;color:var(--ink);text-transform:uppercase;letter-spacing:.02em;}
+.appbar h1,.appbar h2{font-family:var(--font-display);font-weight:700;font-size:1.5rem;margin:0;color:var(--ink);}
 .appbar .sub{color:var(--muted);font-size:.78rem;margin-top:1px;}
 .back-btn{background:var(--surface-2);border:1px solid var(--line);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer;flex-shrink:0;}
 /* Bouton en haut à droite de l'appbar (ex. ouvrir la synchronisation) - a la
@@ -44,7 +54,7 @@ button{font-family:inherit;}
    la demande de Christine) - on annule les styles par défaut d'un bouton
    pour qu'elle reste identique aux deux autres tuiles (record, total). */
 .stat-tile-clickable{font-family:inherit;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none;}
-.stat-tile .n{font-family:var(--font-display);font-weight:600;font-size:1.65rem;color:var(--accent);font-variant-numeric:tabular-nums;}
+.stat-tile .n{font-family:var(--font-display);font-weight:700;font-size:1.65rem;color:var(--accent);font-variant-numeric:tabular-nums;}
 .stat-tile .l{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
 
 .tools-row{display:flex;align-items:center;gap:8px;padding:0 16px 8px;}
@@ -186,7 +196,7 @@ button{font-family:inherit;}
 
 .progress-record{background:var(--surface);box-shadow:var(--card-shadow);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;}
 .progress-record .l{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
-.progress-record .n{font-family:var(--font-display);font-weight:600;font-size:1.5rem;color:var(--accent);font-variant-numeric:tabular-nums;}
+.progress-record .n{font-family:var(--font-display);font-weight:700;font-size:1.5rem;color:var(--accent);font-variant-numeric:tabular-nums;}
 
 .progress-chart-wrap{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 8px 6px;}
 .progress-chart-wrap svg{display:block;width:100%;height:auto;overflow:visible;}
@@ -203,7 +213,7 @@ button{font-family:inherit;}
 .acc-item.open{border-color:var(--accent);box-shadow:0 1px 2px rgba(24,37,48,.05),0 6px 18px var(--accent-tint-16);}
 .acc-head{width:100%;background:none;border:none;padding:12px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;}
 .acc-head-main{display:flex;flex-direction:column;gap:3px;min-width:0;}
-.acc-name{font-family:var(--font-display);font-weight:600;font-size:1.05rem;color:var(--ink);text-transform:uppercase;letter-spacing:.01em;}
+.acc-name{font-family:var(--font-display);font-weight:600;font-size:1.05rem;color:var(--ink);}
 .acc-sub{font-size:.75rem;color:var(--muted);font-family:'IBM Plex Mono';}
 .acc-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
 .status-pill{font-size:.63rem;padding:3px 8px;border-radius:100px;font-weight:600;white-space:nowrap;}
@@ -339,7 +349,7 @@ button{font-family:inherit;}
    restait au-dessus et interceptait les clics. */
 #exercise-modal{z-index:21;}
 .modal{background:var(--surface);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0));width:100%;max-width:480px;max-height:80vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;}
-.modal h3{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.02em;margin:0;font-size:1.15rem;}
+.modal h3{font-family:var(--font-display);font-weight:700;margin:0;font-size:1.15rem;}
 .result-item{background:var(--surface);box-shadow:var(--card-shadow);border-radius:11px;padding:10px 12px;cursor:pointer;font-size:.86rem;}
 .result-item:hover{border-color:var(--accent);}
 .result-item+.result-item{margin-top:6px;}
