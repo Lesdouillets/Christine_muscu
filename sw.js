@@ -9,7 +9,7 @@
 // figée sur une très vieille version malgré plusieurs mises à jour
 // poussées entre-temps). Ne pas revenir à "cache d'abord" pour l'app
 // shell sans revoir ce commentaire.
-const CACHE_NAME = "carnet-muscu-v59";
+const CACHE_NAME = "carnet-muscu-v60";
 // (v18 regroupe : renommer une séance + graphique "séances par mois")
 // (v19 : corrige les compteurs "utilisé X×" faussés dans la bibliothèque)
 // (v20 : synchro robuste - horodatage systématique + fusion par version la
@@ -258,6 +258,16 @@ const CACHE_NAME = "carnet-muscu-v59";
 // clic, validé par Entrée/clic ailleurs, Échap annule), sans popup
 // navigateur. Les tours compacts gardent pour l'instant une saisie par
 // popup, plus secondaire.)
+// (v60 : deux demandes de Christine du 16/12/2026 -
+// 1) le detail "barre utilisee / poids ajoute" de la carte active est
+//    maintenant replie par defaut (lien "deplier") : le gros chiffre KG est
+//    la valeur de reference, le ressenti (trop leger/bien/trop lourd) reste
+//    toujours visible, lui ;
+// 2) un tour valide peut etre devalide (revenir en arriere) : le tag "fait"
+//    d'un tour compact est desormais un bouton qui annule la validation, et
+//    le cas limite ou TOUS les tours sont valides (le dernier reste affiche
+//    en carte active) permet aussi de revenir en arriere directement via le
+//    bouton rond, qui devient une flèche de retour.
 const APP_SHELL = [
   "./",
   "./index.html",

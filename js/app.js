@@ -1151,23 +1151,43 @@ function buildRoundActive(session, ex, index) {
     wireWeightBlock(wb, ex, index, w0);
   }
 
+  // Normalement ce tour n'est pas encore validé (c'est pour ça qu'il est
+  // actif) - sauf cas particulier où TOUS les tours sont déjà validés, le
+  // dernier reste alors affiché en carte active (voir activeRoundIndex).
+  // Dans ce cas précis on permet de revenir en arrière directement ici, pas
+  // seulement depuis un tour compact (demande de Christine du 16/12/2026).
+  const alreadyValidated = roundValidated(ex, index);
   const validateBtn = document.createElement("button");
   validateBtn.type = "button";
-  validateBtn.className = "round-validate";
-  validateBtn.setAttribute("aria-label", "Valider ce tour");
-  validateBtn.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg>`;
+  validateBtn.className = "round-validate" + (alreadyValidated ? " round-validate-undo" : "");
+  validateBtn.setAttribute("aria-label", alreadyValidated ? "Revenir en arrière sur ce tour" : "Valider ce tour");
+  validateBtn.innerHTML = alreadyValidated
+    ? `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 14l-5-5 5-5M4 9h10a6 6 0 010 12h-1"/></svg>`
+    : `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 13l4 4L19 7"/></svg>`;
   validateBtn.addEventListener("click", async () => {
-    await saveRound(ex, index, { validated: true });
+    await saveRound(ex, index, { validated: !alreadyValidated });
     await refreshRoundsTimelineFor(ex.id);
   });
   main.appendChild(validateBtn);
 
   card.appendChild(main);
-  // Détail barre/poids ajouté toujours visible (pas replié) : c'est lui qui
-  // alimente le calculateur de plaques, une fonctionnalité que Christine
-  // utilise à chaque séance - mieux vaut ne pas la cacher derrière un
-  // bouton supplémentaire.
-  if (wb) card.appendChild(wb);
+  // Détail barre/poids ajouté replié par défaut (demande de Christine du
+  // 16/12/2026 : "tu peux cacher barre utilisée / poids (déplier ?) car
+  // c'est le poids total le plus important") - le gros chiffre KG reste la
+  // valeur de référence, ce détail (utile au calculateur de plaques) ne
+  // s'affiche qu'à la demande via le lien "déplier".
+  if (wb) {
+    const detailToggle = document.createElement("button");
+    detailToggle.type = "button";
+    detailToggle.className = "weight-detail-toggle";
+    detailToggle.textContent = "déplier barre / poids ajouté ▾";
+    detailToggle.addEventListener("click", () => {
+      const open = wb.classList.toggle("open");
+      detailToggle.textContent = open ? "replier barre / poids ajouté ▴" : "déplier barre / poids ajouté ▾";
+    });
+    card.appendChild(detailToggle);
+    card.appendChild(wb);
+  }
   const recordBanner = document.createElement("div");
   recordBanner.className = "record-banner";
   recordBanner.textContent = "🏆 Nouveau record personnel sur cet exercice !";
@@ -1323,10 +1343,19 @@ function buildRoundCompact(session, ex, index) {
     top.appendChild(chip);
   }
   if (roundValidated(ex, index)) {
-    const doneTag = document.createElement("span");
-    doneTag.className = "rc-done";
-    doneTag.textContent = "fait";
-    top.appendChild(doneTag);
+    // Tour validé : permet de revenir en arrière (demande de Christine du
+    // 16/12/2026 "quand je valide un tour, je veux pouvoir revenir en
+    // arrière") - redevient le tour actif au clic.
+    const undoBtn = document.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.className = "rc-done";
+    undoBtn.setAttribute("aria-label", "Revenir en arrière sur ce tour");
+    undoBtn.innerHTML = `fait <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 14l-5-5 5-5M4 9h10a6 6 0 010 12h-1"/></svg>`;
+    undoBtn.addEventListener("click", async () => {
+      await saveRound(ex, index, { validated: false });
+      await refreshRoundsTimelineFor(ex.id);
+    });
+    top.appendChild(undoBtn);
   }
   row.appendChild(top);
   const recordBanner = document.createElement("div");
